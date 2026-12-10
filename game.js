@@ -1128,28 +1128,75 @@ function hideLoading() {
   const loading = document.getElementById('loading');
   const progress = document.getElementById('loadProgress');
   const tip = document.getElementById('loadTip');
-  const tips = [
-    'Tipp: Drücke ESC für Menü',
-    'Tipp: WASD zum Bewegen, Maus zum Schauen',
-    'Tipp: Shift zum Sprinten, Strg zum Ducken',
-    'Tipp: E zum Interagieren',
-    'Tipp: I für Inventar',
+  const percentText = document.getElementById('loadPercent');
+  const stageText = document.getElementById('loadStage');
+  
+  const stages = [
+    { name: 'Three.js initialisieren...', progress: 10 },
+    { name: 'Renderer erstellen...', progress: 20 },
+    { name: 'Lichter platzieren...', progress: 30 },
+    { name: 'Charakter modellieren...', progress: 45 },
+    { name: 'Supermarkt bauen...', progress: 65 },
+    { name: 'Regale befüllen...', progress: 80 },
+    { name: 'Kassen aufbauen...', progress: 90 },
+    { name: 'Mitarbeiter einstellen...', progress: 95 },
+    { name: 'Fertig!', progress: 100 }
   ];
-  let width = 0;
-  let tipIndex = 0;
-  const interval = setInterval(() => {
-    width += Math.random() * 15 + 5;
-    if (width >= 100) { width = 100; clearInterval(interval); }
-    progress.style.width = width + '%';
-    if (width % 25 < 5) {
-      tip.textContent = tips[tipIndex % tips.length];
-      tipIndex++;
+  
+  let currentStage = 0;
+  let currentProgress = 0;
+  let targetProgress = 0;
+  
+  function animateProgress() {
+    // Smooth progress interpolation
+    currentProgress += (targetProgress - currentProgress) * 0.15;
+    
+    if (progress) progress.style.width = currentProgress + '%';
+    if (percentText) percentText.textContent = Math.round(currentProgress) + '%';
+    
+    // Check if we should move to next stage
+    if (currentStage < stages.length && currentProgress >= stages[currentStage].progress - 2) {
+      if (stageText) stageText.textContent = stages[currentStage].name;
+      targetProgress = stages[currentStage].progress;
+      currentStage++;
     }
-  }, 100);
-  setTimeout(() => {
-    loading.classList.add('hidden');
-    setTimeout(() => loading.remove(), 500);
-  }, 2000);
+    
+    // Continue animation
+    if (currentStage <= stages.length || currentProgress < 99) {
+      requestAnimationFrame(animateProgress);
+    } else {
+      // Done - hide loading screen
+      setTimeout(() => {
+        loading.classList.add('hidden');
+        setTimeout(() => loading.remove(), 400);
+      }, 300);
+    }
+  }
+  
+  // Start animation
+  animateProgress();
+  
+  // Rotate tips while loading
+  const tips = [
+    '💡 Tipp: Drücke ESC für Menü',
+    '💡 Tipp: WASD zum Bewegen, Maus zum Schauen',
+    '💡 Tipp: Shift = Sprinten, Strg = Ducken',
+    '💡 Tipp: E zum Interagieren (Regale, Kassen, Lager)',
+    '💡 Tipp: F1 = Cheat Menu (nur Testen!)',
+    '💡 Tipp: F2 = +1.000€, F3 = Regale füllen',
+    '💡 Tipp: Einkaufswagen am Eingang nehmen',
+    '💡 Tipp: Im Lager (hinten) Bestellungen aufgeben',
+    '💡 Tipp: Mitarbeiter füllen Regale automatisch',
+    '💡 Tipp: Upgrades freischalten mit Ruf & Geld',
+  ];
+  let tipIndex = 0;
+  const tipInterval = setInterval(() => {
+    if (tip) tip.textContent = tips[tipIndex % tips.length];
+    tipIndex++;
+  }, 1200);
+  
+  // Cleanup interval when done
+  setTimeout(() => clearInterval(tipInterval), 3000);
 }
 
 // ============ THREE.JS SETUP ============
