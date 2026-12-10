@@ -2481,7 +2481,954 @@ function openCheckout(registerId) {
 }
 
 function openBackroom() {
-  showNotification('🚪 Lager - Bestellmenü (später)', 'info');
+  // Open the management menu instead of notification
+  showManagementMenu();
+}
+
+// ============ MANAGEMENT SYSTEMS (Step 2e) ============
+
+// --- ORDER SYSTEM ---
+const DeliveryTrucks = [];
+
+function showManagementMenu() {
+  const sm = GameState.supermarket;
+  
+  // Create modal overlay
+  const overlay = document.createElement('div');
+  overlay.style.cssText = `
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.8); backdrop-filter: blur(5px);
+    z-index: 100; display: flex; align-items: center; justify-content: center;
+  `;
+  overlay.id = 'managementOverlay';
+  
+  const panel = document.createElement('div');
+  panel.style.cssText = `
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    border: 1px solid #2a2a4a; border-radius: 12px; padding: 2rem;
+    max-width: 900px; width: 95%; max-height: 90vh; overflow-y: auto;
+    color: #e0e0e0; box-shadow: 0 0 40px rgba(0,0,0,0.5);
+  `;
+  
+  panel.innerHTML = `
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+      <h1 style="background: linear-gradient(135deg, #4ecdc4, #44a08d); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">📦 Lagerverwaltung</h1>
+      <button id="closeManagement" style="background: none; border: none; color: #888; font-size: 1.5rem; cursor: pointer;">✕</button>
+    </div>
+    
+    <div style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem; border-bottom: 1px solid #2a2a4a; padding-bottom: 1rem;">
+      <button class="mgmt-tab active" data-tab="orders">📋 Bestellungen</button>
+      <button class="mgmt-tab" data-tab="deliveries">🚚 Lieferungen</button>
+      <button class="mgmt-tab" data-tab="employees">👥 Mitarbeiter</button>
+      <button class="mgmt-tab" data-tab="upgrades">📈 Upgrades</button>
+      <button class="mgmt-tab" data-tab="finances">💰 Finanzen</button>
+    </div>
+    
+    <div id="mgmtContent"></div>
+  `;
+  
+  overlay.appendChild(panel);
+  document.body.appendChild(overlay);
+  
+  // Tab switching
+  panel.querySelectorAll('.mgmt-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      panel.querySelectorAll('.mgmt-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderManagementTab(btn.dataset.tab, panel);
+    });
+  });
+  
+  document.getElementById('closeManagement').onclick = () => overlay.remove();
+  
+  // Render initial tab
+  renderManagementTab('orders', panel);
+}
+
+function renderManagementTab(tab, panel) {
+  const content = panel.querySelector('#mgmtContent');
+  const sm = GameState.supermarket;
+  
+  if (tab === 'orders') {
+    renderOrdersTab(content, sm);
+  } else if (tab === 'deliveries') {
+    renderDeliveriesTab(content, sm);
+  } else if (tab === 'employees') {
+    renderEmployeesTab(content, sm);
+  } else if (tab === 'upgrades') {
+    renderUpgradesTab(content, sm);
+  } else if (tab === 'finances') {
+    renderFinancesTab(content, sm);
+  }
+}
+
+function renderOrdersTab(content, sm) {
+  // Group products by category
+  const categories = [...new Set(ProductCatalog.map(p => p.category))];
+  const categoryNames = {
+    produce: '🥦 Obst & Gemüse', dairy: '🥛 Molkerei', bakery: '🍞 Bäckerei',
+    meat: '🥩 Fleisch & Wurst', drinks: '🥤 Getränke', pantry: '🍚 Trockenwaren',
+    snacks: '🍫 Snacks', household: '🧽 Haushalt', frozen: '🧊 Tiefkühl'
+  };
+  
+  let html = `
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+      <h2>Neue Bestellung aufgeben</h2>
+      <div class="hud-panel mini" style="background: rgba(46,204,113,0.2); border-color: #2ecc71;">
+        <div class="hud-label">Verfügbares Budget</div>
+        <div class="hud-value money">€${(sm.money / 100).toFixed(2)}</div>
+      </div>
+    </div>
+  `;
+  
+  categories.forEach(cat => {
+    const products = ProductCatalog.filter(p => p.category === cat);
+    html += `
+      <div style="margin-bottom: 1.5rem;">
+        <h3 style="color: #4ecdc4; margin-bottom: 1rem; border-bottom: 1px solid #2a2a4a; padding-bottom: 0.5rem;">${categoryNames[cat] || cat}</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.75rem;">
+    `;
+    
+    products.forEach(product => {
+      // Find shelf stock
+      const shelf = sm.shelves.find(s => s.productId === product.id);
+      const stock = shelf ? shelf.quantity : 0;
+      const maxStock = shelf ? shelf.maxQuantity : 20;
+      const stockPercent = (stock / maxStock) * 100;
+      const stockColor = stockPercent > 50 ? '#2ecc71' : (stockPercent > 20 ? '#f39c12' : '#e74c3c');
+      
+      const canAfford = sm.money >= product.buyPrice;
+      
+      html += `
+        <div class="catalog-item" style="background: ${canAfford ? '#1a1a2e' : '#1a1a2e'}; opacity: ${canAfford ? '1' : '0.6'}; border-color: ${stockColor};">
+          <div style="font-size: 2rem; margin-bottom: 0.5rem;">${product.icon}</div>
+          <div class="name">${product.name}</div>
+          <div class="price">EK: €${(product.buyPrice / 100).toFixed(2)} | VK: €${(product.sellPrice / 100).toFixed(2)}</div>
+          <div style="margin: 0.5rem 0;">
+            <div style="display: flex; justify-content: space-between; font-size: 0.75rem; margin-bottom: 0.25rem;">
+              <span>Lager: ${stock}/${maxStock}</span>
+              <span style="color: ${stockColor};">${Math.round(stockPercent)}%</span>
+            </div>
+            <div style="height: 4px; background: #2a2a4a; border-radius: 2px; overflow: hidden;">
+              <div style="width: ${stockPercent}%; height: 100%; background: ${stockColor}; transition: width 0.3s;"></div>
+            </div>
+          </div>
+          <div style="display: flex; gap: 0.5rem;">
+            <button class="btn small order-btn" data-id="${product.id}" data-qty="1" ${!canAfford ? 'disabled' : ''}>+1 (€${(product.buyPrice / 100).toFixed(2)})</button>
+            <button class="btn small order-btn secondary" data-id="${product.id}" data-qty="5" ${!canAfford || sm.money < product.buyPrice * 5 ? 'disabled' : ''}>+5</button>
+            <button class="btn small order-btn secondary" data-id="${product.id}" data-qty="10" ${!canAfford || sm.money < product.buyPrice * 10 ? 'disabled' : ''}>+10</button>
+          </div>
+        </div>
+      `;
+    });
+    
+    html += `</div></div>`;
+  });
+  
+  // Pending orders
+  if (sm.pendingOrders && sm.pendingOrders.length > 0) {
+    html += `
+      <h3 style="color: #f39c12; margin: 1.5rem 0 1rem;">📦 Offene Bestellungen</h3>
+      <div style="display: grid; gap: 0.5rem;">
+    `;
+    sm.pendingOrders.forEach((order, i) => {
+      const product = ProductById[order.productId];
+      const eta = Math.max(0, Math.ceil((order.arrivalTime - sm.time) / 60));
+      html += `
+        <div style="background: #1a1a2e; border: 1px solid #f39c12; border-radius: 8px; padding: 1rem; display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <div style="font-weight: 600; color: #f39c12;">${product.icon} ${product.name} × ${order.quantity}</div>
+            <div style="font-size: 0.875rem; color: #888;">Ankunft in ~${eta}h | Kosten: €${(order.totalCost / 100).toFixed(2)}</div>
+          </div>
+          <button class="btn small secondary" onclick="cancelOrder(${i})">Stornieren</button>
+        </div>
+      `;
+    });
+    html += `</div>`;
+  }
+  
+  content.innerHTML = html;
+  
+  // Add event listeners
+  content.querySelectorAll('.order-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const productId = btn.dataset.id;
+      const qty = parseInt(btn.dataset.qty);
+      placeOrder(productId, qty);
+      // Re-render
+      renderOrdersTab(content, sm);
+    });
+  });
+}
+
+function placeOrder(productId, quantity) {
+  const sm = GameState.supermarket;
+  const product = ProductById[productId];
+  
+  if (!product) return;
+  
+  const totalCost = product.buyPrice * quantity;
+  
+  if (sm.money < totalCost) {
+    showNotification('💸 Nicht genug Geld!', 'error');
+    return;
+  }
+  
+  sm.money -= totalCost;
+  
+  // Add to pending orders
+  if (!sm.pendingOrders) sm.pendingOrders = [];
+  
+  // Delivery arrives in 2-6 hours
+  const deliveryHours = 2 + Math.random() * 4;
+  const arrivalTime = sm.time + deliveryHours * 60;
+  
+  sm.pendingOrders.push({
+    productId,
+    quantity,
+    totalCost,
+    orderTime: sm.time,
+    arrivalTime,
+    delivered: false
+  });
+  
+  showNotification(`📦 Bestellt: ${quantity}x ${product.name} (Ankunft in ${deliveryHours.toFixed(1)}h)`, 'success');
+  updateSupermarketHUD();
+}
+
+// Make cancelOrder global
+window.cancelOrder = function(index) {
+  const sm = GameState.supermarket;
+  if (sm.pendingOrders && sm.pendingOrders[index]) {
+    const order = sm.pendingOrders[index];
+    const product = ProductById[order.productId];
+    sm.money += order.totalCost; // Refund
+    sm.pendingOrders.splice(index, 1);
+    showNotification(`❌ Bestellung storniert: ${order.quantity}x ${product.name}`, 'info');
+    updateSupermarketHUD();
+    // Re-render if management menu is open
+    const overlay = document.getElementById('managementOverlay');
+    if (overlay) {
+      const content = overlay.querySelector('#mgmtContent');
+      renderOrdersTab(content, sm);
+    }
+  }
+};
+
+function renderDeliveriesTab(content, sm) {
+  let html = `<h2 style="margin-bottom: 1rem;">🚚 Eingehende Lieferungen</h2>`;
+  
+  const now = sm.time;
+  const pending = sm.pendingOrders ? sm.pendingOrders.filter(o => !o.delivered && o.arrivalTime <= now + 60) : [];
+  const future = sm.pendingOrders ? sm.pendingOrders.filter(o => !o.delivered && o.arrivalTime > now + 60) : [];
+  const delivered = sm.pendingOrders ? sm.pendingOrders.filter(o => o.delivered).slice(-10) : [];
+  
+  if (pending.length > 0) {
+    html += `<h3 style="color: #2ecc71; margin: 1rem 0;">Bereit zum Entladen</h3>`;
+    pending.forEach((order, i) => {
+      const product = ProductById[order.productId];
+      html += `
+        <div style="background: rgba(46,204,113,0.1); border: 1px solid #2ecc71; border-radius: 8px; padding: 1rem; margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <div style="font-weight: 600; color: #2ecc71;">${product.icon} ${product.name} × ${order.quantity}</div>
+            <div style="font-size: 0.875rem; color: #888;">Lieferung eingetroffen - zum Lager bringen</div>
+          </div>
+          <button class="btn" onclick="unloadDelivery(${i})">📦 Entladen</button>
+        </div>
+      `;
+    });
+  }
+  
+  if (future.length > 0) {
+    html += `<h3 style="color: #3498db; margin: 1.5rem 0 1rem;">Geplante Lieferungen</h3>`;
+    future.forEach((order, i) => {
+      const product = ProductById[order.productId];
+      const eta = Math.ceil((order.arrivalTime - now) / 60);
+      html += `
+        <div style="background: #1a1a2e; border: 1px solid #3498db; border-radius: 8px; padding: 1rem; margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <div style="font-weight: 600;">${product.icon} ${product.name} × ${order.quantity}</div>
+            <div style="font-size: 0.875rem; color: #3498db;">Ankunft in ~${eta}h | €${(order.totalCost / 100).toFixed(2)}</div>
+          </div>
+        </div>
+      `;
+    });
+  }
+  
+  if (delivered.length > 0) {
+    html += `<h3 style="color: #888; margin: 1.5rem 0 1rem;">Kürzlich entladen</h3>`;
+    delivered.reverse().forEach(order => {
+      const product = ProductById[order.productId];
+      html += `
+        <div style="background: #1a1a2e; border: 1px solid #2a2a4a; border-radius: 8px; padding: 0.75rem; margin-bottom: 0.5rem; opacity: 0.7;">
+          <div style="display: flex; justify-content: space-between;">
+            <span>${product.icon} ${product.name} × ${order.quantity}</span>
+            <span style="color: #2ecc71;">✅ Entladen</span>
+          </div>
+        </div>
+      `;
+    });
+  }
+  
+  if (pending.length === 0 && future.length === 0 && delivered.length === 0) {
+    html += `<p style="color: #888; text-align: center; padding: 3rem;">Keine Lieferungen. Bestelle im Reiter "Bestellungen".</p>`;
+  }
+  
+  content.innerHTML = html;
+}
+
+// Make unloadDelivery global
+window.unloadDelivery = function(index) {
+  const sm = GameState.supermarket;
+  const realIndex = sm.pendingOrders.findIndex((o, i) => !o.delivered && o.arrivalTime <= sm.time + 60 && i === index);
+  if (realIndex === -1) return;
+  
+  const order = sm.pendingOrders[realIndex];
+  const product = ProductById[order.productId];
+  
+  // Add to shelf stock
+  const shelves = sm.shelves.filter(s => s.productId === order.productId);
+  let remaining = order.quantity;
+  
+  shelves.forEach(shelf => {
+    const space = shelf.maxQuantity - shelf.quantity;
+    const add = Math.min(space, remaining);
+    shelf.quantity += add;
+    remaining -= add;
+    
+    // Update visual
+    if (shelf.productMesh) {
+      shelf.productMesh.scale.setScalar(1);
+    }
+  });
+  
+  // If still remaining, add to backroom storage
+  if (remaining > 0) {
+    if (!sm.backroomStorage) sm.backroomStorage = [];
+    const existing = sm.backroomStorage.find(s => s.productId === order.productId);
+    if (existing) {
+      existing.quantity += remaining;
+    } else {
+      sm.backroomStorage.push({ productId: order.productId, quantity: remaining });
+    }
+  }
+  
+  order.delivered = true;
+  sm.reputation = Math.min(100, sm.reputation + 2);
+  
+  showNotification(`📦 Entladen: ${order.quantity}x ${product.name} ins Regal`, 'success');
+  updateSupermarketHUD();
+  
+  // Re-render
+  const overlay = document.getElementById('managementOverlay');
+  if (overlay) {
+    const content = overlay.querySelector('#mgmtContent');
+    renderDeliveriesTab(content, sm);
+  }
+};
+
+// --- EMPLOYEE SYSTEM ---
+const EmployeeRoles = [
+  { id: 'cashier', name: 'Kassierer', baseSalary: 1200, skill: 'checkout', desc: 'Bedient Kassen, scannt Waren' },
+  { id: 'stocker', name: 'Regalauffüller', baseSalary: 1100, skill: 'stocking', desc: 'Füllt Regale aus dem Lager auf' },
+  { id: 'cleaner', name: 'Reinigungskraft', baseSalary: 1000, skill: 'cleaning', desc: 'Hält den Laden sauber, mehr Kunden' },
+  { id: 'manager', name: 'Filialleiter', baseSalary: 2000, skill: 'management', desc: 'Verbessert alle Mitarbeiter, Marketing' },
+  { id: 'security', name: 'Sicherheit', baseSalary: 1300, skill: 'security', desc: 'Reduziert Diebstahl, schützt nachts' },
+];
+
+const EmployeeNames = [
+  'Anna', 'Bernd', 'Claudia', 'Dieter', 'Elke', 'Frank', 'Gabi', 'Hans', 'Inge', 'Jörg',
+  'Karin', 'Lutz', 'Monika', 'Norbert', 'Olga', 'Peter', 'Renate', 'Stefan', 'Tanja', 'Uwe'
+];
+
+function renderEmployeesTab(content, sm) {
+  let html = `
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+      <h2>👥 Personalverwaltung</h2>
+      <button class="btn" id="hireBtn" ${sm.employees.length >= 5 ? 'disabled' : ''}>+ Einstellen (€${(EmployeeRoles[0].baseSalary / 100).toFixed(2)}/Monat)</button>
+    </div>
+    <div style="font-size: 0.875rem; color: #888; margin-bottom: 1rem;">
+      Mitarbeiter: ${sm.employees.length}/5 | Monatsgehälter: €${(sm.employees.reduce((sum, e) => sum + e.salary, 0) / 100).toFixed(2)}
+    </div>
+  `;
+  
+  if (sm.employees.length === 0) {
+    html += `<p style="color: #888; text-align: center; padding: 2rem;">Keine Mitarbeiter eingestellt. Klicke auf "+ Einstellen".</p>`;
+  } else {
+    sm.employees.forEach((emp, i) => {
+      const role = EmployeeRoles.find(r => r.id === emp.role);
+      const skillPct = Math.round(emp.skill * 100);
+      const mood = emp.mood > 70 ? '😊' : (emp.mood > 40 ? '😐' : '😞');
+      
+      html += `
+        <div class="employee-card">
+          <div class="employee-info">
+            <div class="employee-name">${emp.name} ${mood}</div>
+            <div class="employee-role">${role.icon || '👤'} ${role.name} | ${emp.hours}h/Woche</div>
+            <div class="employee-stats">
+              <span>💰 €${(emp.salary / 100).toFixed(2)}/Monat</span>
+              <span>⭐ Skill: ${skillPct}%</span>
+              <span>😊 Laune: ${emp.mood}%</span>
+              <span>⚡ Effizienz: ${Math.round(emp.efficiency * 100)}%</span>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-end;">
+            <button class="btn small secondary" onclick="trainEmployee(${i})">📚 Schulen (€50)</button>
+            <button class="btn small secondary" onclick="adjustHours(${i}, 5)">+5h</button>
+            <button class="btn small secondary" onclick="adjustHours(${i}, -5)">-5h</button>
+            <button class="btn small danger" onclick="fireEmployee(${i})">🗑️ Kündigen</button>
+          </div>
+        </div>
+      `;
+    });
+  }
+  
+  content.innerHTML = html;
+  
+  document.getElementById('hireBtn')?.addEventListener('click', () => {
+    showHireMenu(content, sm);
+  });
+}
+
+function showHireMenu(content, sm) {
+  const applicants = EmployeeNames.filter(n => !sm.employees.some(e => e.name === n)).slice(0, 5).map(name => ({
+    name,
+    role: EmployeeRoles[Math.floor(Math.random() * 3)], // cashier, stocker, cleaner
+    skill: 0.3 + Math.random() * 0.4,
+    mood: 50 + Math.random() * 30,
+    salary: 0
+  }));
+  
+  let html = `<h3 style="margin-bottom: 1rem;">👤 Bewerber auswählen</h3><div style="display: grid; gap: 0.75rem;">`;
+  
+  applicants.forEach((app, i) => {
+    app.salary = Math.round(app.role.baseSalary * (0.8 + app.skill * 0.5));
+    html += `
+      <div style="background: #1a1a2e; border: 1px solid #3a3a5a; border-radius: 8px; padding: 1rem; display: flex; justify-content: space-between; align-items: center;">
+        <div>
+          <div style="font-weight: 600; color: #4ecdc4;">${app.name}</div>
+          <div style="font-size: 0.875rem; color: #aaa;">${app.role.name} | Skill: ${Math.round(app.skill * 100)}% | Laune: ${Math.round(app.mood)}%</div>
+        </div>
+        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem;">
+          <div style="font-weight: 600; color: #2ecc71;">€${(app.salary / 100).toFixed(2)}/Monat</div>
+          <button class="btn small" onclick="hireApplicant(${i})">Einstellen</button>
+        </div>
+      </div>
+    `;
+  });
+  
+  html += `</div><button class="btn secondary" style="margin-top: 1rem;" onclick="renderEmployeesTab(document.getElementById('mgmtContent'), GameState.supermarket)">Abbrechen</button>`;
+  
+  content.innerHTML = html;
+  
+  // Store applicants temporarily
+  window._currentApplicants = applicants;
+}
+
+window.hireApplicant = function(index) {
+  const sm = GameState.supermarket;
+  const app = window._currentApplicants[index];
+  
+  if (sm.money < app.salary) {
+    showNotification('💸 Nicht genug Geld für Gehalt!', 'error');
+    return;
+  }
+  
+  sm.employees.push({
+    name: app.name,
+    role: app.role.id,
+    skill: app.skill,
+    mood: app.mood,
+    salary: app.salary,
+    hours: 40,
+    efficiency: 1.0,
+    fatigue: 0
+  });
+  
+  sm.money -= app.salary; // First month advance
+  
+  showNotification(`✅ ${app.name} als ${app.role.name} eingestellt!`, 'success');
+  updateSupermarketHUD();
+  
+  const overlay = document.getElementById('managementOverlay');
+  if (overlay) {
+    const content = overlay.querySelector('#mgmtContent');
+    renderEmployeesTab(content, sm);
+  }
+};
+
+window.trainEmployee = function(index) {
+  const sm = GameState.supermarket;
+  const emp = sm.employees[index];
+  const cost = 5000; // €50
+  
+  if (sm.money < cost) {
+    showNotification('💸 Nicht genug Geld!', 'error');
+    return;
+  }
+  
+  sm.money -= cost;
+  emp.skill = Math.min(1, emp.skill + 0.1);
+  emp.mood = Math.min(100, emp.mood + 10);
+  
+  showNotification(`📚 ${emp.name} geschult! Skill: ${Math.round(emp.skill * 100)}%`, 'success');
+  updateSupermarketHUD();
+  
+  const overlay = document.getElementById('managementOverlay');
+  if (overlay) {
+    const content = overlay.querySelector('#mgmtContent');
+    renderEmployeesTab(content, sm);
+  }
+};
+
+window.adjustHours = function(index, delta) {
+  const sm = GameState.supermarket;
+  const emp = sm.employees[index];
+  const newHours = Math.max(10, Math.min(60, emp.hours + delta));
+  
+  if (newHours !== emp.hours) {
+    emp.hours = newHours;
+    emp.salary = Math.round(EmployeeRoles.find(r => r.id === emp.role).baseSalary * (newHours / 40));
+    showNotification(`⏰ ${emp.name}: ${newHours}h/Woche (Gehalt: €${(emp.salary / 100).toFixed(2)})`, 'info');
+    updateSupermarketHUD();
+    
+    const overlay = document.getElementById('managementOverlay');
+    if (overlay) {
+      const content = overlay.querySelector('#mgmtContent');
+      renderEmployeesTab(content, sm);
+    }
+  }
+};
+
+window.fireEmployee = function(index) {
+  const sm = GameState.supermarket;
+  const emp = sm.employees[index];
+  
+  if (confirm(`${emp.name} wirklich kündigen?`)) {
+    sm.employees.splice(index, 1);
+    showNotification(`👋 ${emp.name} gekündigt`, 'warning');
+    updateSupermarketHUD();
+    
+    const overlay = document.getElementById('managementOverlay');
+    if (overlay) {
+      const content = overlay.querySelector('#mgmtContent');
+      renderEmployeesTab(content, sm);
+    }
+  }
+};
+
+// --- UPGRADE SYSTEM ---
+const Upgrades = [
+  // Store upgrades
+  { id: 'bigger_store', name: 'Größere Filiale', desc: 'Mehr Regalplatz (+50% Kapazität)', cost: 50000, category: 'store', req: { reputation: 20 }, effect: () => { GameState.supermarket.shelves.forEach(s => s.maxQuantity = Math.round(s.maxQuantity * 1.5)); }},
+  { id: 'better_lightning', name: 'Bessere Beleuchtung', desc: 'Kunden bleiben länger (+10% Umsatz)', cost: 15000, category: 'store', req: { reputation: 10 }, effect: () => { GameState.supermarket.reputation += 5; }},
+  { id: 'ac_system', name: 'Klimaanlage', desc: 'Mitarbeiter effizienter (+15% Speed)', cost: 25000, category: 'store', req: { reputation: 30 }, effect: () => { GameState.supermarket.employees.forEach(e => e.efficiency *= 1.15); }},
+  
+  // Equipment
+  { id: 'self_checkout', name: 'SB-Kassen', desc: '2 Selbstbedienungskassen', cost: 30000, category: 'equipment', req: { reputation: 25 }, effect: () => { /* adds self-checkout logic */ }},
+  { id: 'better_scanners', name: 'Schnellere Scanner', desc: 'Kassieren 25% schneller', cost: 12000, category: 'equipment', req: { reputation: 15 }, effect: () => { }},
+  { id: 'cooling_system', name: 'Profikühlung', desc: 'Verderb um 50% reduziert', cost: 40000, category: 'equipment', req: { reputation: 35 }, effect: () => { }},
+  
+  // Marketing
+  { id: 'local_ads', name: 'Lokale Werbung', desc: 'Täglich +5 Kunden', cost: 5000, category: 'marketing', req: { reputation: 5 }, effect: () => { }},
+  { id: 'loyalty_card', name: 'Treuekarte', desc: 'Kunden kommen öfter (+20% Wiederkehr)', cost: 20000, category: 'marketing', req: { reputation: 40 }, effect: () => { }},
+  { id: 'online_shop', name: 'Online-Shop', desc: 'Zusätzliche Einnahmen €200/Tag', cost: 50000, category: 'marketing', req: { reputation: 50 }, effect: () => { }},
+  
+  // Staff
+  { id: 'training_room', name: 'Schulungsraum', desc: 'Mitarbeiter lernen 2x schneller', cost: 15000, category: 'staff', req: { reputation: 20 }, effect: () => { }},
+  { id: 'break_room', name: 'Pausenraum', desc: 'Mitarbeiter-Laune +20%', cost: 10000, category: 'staff', req: { reputation: 15 }, effect: () => { }},
+  { id: 'hire_manager', name: 'Filialleiter einstellen', desc: 'Auto-Management, Marketing +10%', cost: 80000, category: 'staff', req: { reputation: 60 }, effect: () => { }},
+];
+
+function renderUpgradesTab(content, sm) {
+  let html = `
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+      <h2>📈 Upgrades & Forschung</h2>
+      <div class="hud-panel mini" style="border-color: #9b59b6; background: rgba(155,89,182,0.2);">
+        <div class="hud-label">Forschungspunkte</div>
+        <div class="hud-value" style="color: #9b59b6;">${sm.researchPoints || 0}</div>
+      </div>
+    </div>
+  `;
+  
+  const categories = [...new Set(Upgrades.map(u => u.category))];
+  const catNames = { store: '🏪 Filiale', equipment: '⚙️ Ausstattung', marketing: '📢 Marketing', staff: '👥 Personal' };
+  
+  categories.forEach(cat => {
+    const catUpgrades = Upgrades.filter(u => u.category === cat);
+    html += `<h3 style="color: #4ecdc4; margin: 1.5rem 0 1rem;">${catNames[cat] || cat}</h3><div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem;">`;
+    
+    catUpgrades.forEach(upg => {
+      const purchased = sm.upgrades && sm.upgrades.includes(upg.id);
+      const canAfford = sm.money >= upg.cost;
+      const reqMet = !upg.req || (upg.req.reputation && sm.reputation >= upg.req.reputation);
+      const available = !purchased && canAfford && reqMet;
+      
+      html += `
+        <div class="upgrade-node ${purchased ? 'unlocked' : (available ? 'available' : 'locked')}" style="border-color: ${purchased ? '#2ecc71' : (available ? '#4ecdc4' : '#3a3a5a')}; background: ${purchased ? 'rgba(46,204,113,0.1)' : (available ? 'rgba(78,205,196,0.1)' : '#1a1a2e')}; position: relative;">
+          ${purchased ? '<div style="position:absolute;top:0.5rem;right:0.5rem;color:#2ecc71;font-size:1.2rem;">✓</div>' : ''}
+          <div class="upgrade-icon">${getUpgradeIcon(upg.id)}</div>
+          <div class="upgrade-name">${upg.name}</div>
+          <div class="upgrade-desc">${upg.desc}</div>
+          <div class="upgrade-cost">${purchased ? 'Gekauft' : (reqMet ? `€${(upg.cost / 100).toFixed(2)}` : `Ruf ${upg.req?.reputation || 0}+`)}</div>
+          ${!purchased && reqMet ? `<button class="btn small ${available ? '' : 'secondary'}" onclick="buyUpgrade('${upg.id}')" ${!canAfford ? 'disabled' : ''}>${available ? 'Kaufen' : 'Nicht genug Geld'}</button>` : ''}
+        </div>
+      `;
+    });
+    
+    html += `</div>`;
+  });
+  
+  content.innerHTML = html;
+}
+
+function getUpgradeIcon(id) {
+  const icons = {
+    bigger_store: '🏪', better_lightning: '💡', ac_system: '❄️',
+    self_checkout: '🤖', better_scanners: '📱', cooling_system: '🧊',
+    local_ads: '📰', loyalty_card: '💳', online_shop: '🌐',
+    training_room: '📚', break_room: '☕', hire_manager: '👔'
+  };
+  return icons[id] || '⬆️';
+}
+
+window.buyUpgrade = function(id) {
+  const sm = GameState.supermarket;
+  const upg = Upgrades.find(u => u.id === id);
+  
+  if (!upg || sm.money < upg.cost) return;
+  
+  sm.money -= upg.cost;
+  if (!sm.upgrades) sm.upgrades = [];
+  sm.upgrades.push(id);
+  
+  // Apply effect
+  if (upg.effect) upg.effect();
+  
+  showNotification(`⬆️ Upgrade gekauft: ${upg.name}`, 'success');
+  updateSupermarketHUD();
+  
+  const overlay = document.getElementById('managementOverlay');
+  if (overlay) {
+    const content = overlay.querySelector('#mgmtContent');
+    renderUpgradesTab(content, sm);
+  }
+};
+
+// --- FINANCES TAB ---
+function renderFinancesTab(content, sm) {
+  const dailyExpenses = sm.employees.reduce((sum, e) => sum + e.salary, 0) / 30; // per day
+  const avgDailyRevenue = sm.day > 1 ? sm.totalRevenue / sm.day : 0;
+  const profit = avgDailyRevenue - dailyExpenses;
+  
+  let html = `
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
+      <div class="hud-panel" style="background: ${profit >= 0 ? 'rgba(46,204,113,0.2)' : 'rgba(231,76,60,0.2)'}; border-color: ${profit >= 0 ? '#2ecc71' : '#e74c3c'};">
+        <div class="hud-label">Täglicher Gewinn/Verlust</div>
+        <div class="hud-value money">${profit >= 0 ? '+' : ''}€${(profit / 100).toFixed(2)}</div>
+      </div>
+      <div class="hud-panel">
+        <div class="hud-label">Täglicher Umsatz (Ø)</div>
+        <div class="hud-value money">€${(avgDailyRevenue / 100).toFixed(2)}</div>
+      </div>
+      <div class="hud-panel">
+        <div class="hud-label">Tägliche Kosten (Gehälter)</div>
+        <div class="hud-value warning">€${(dailyExpenses / 100).toFixed(2)}</div>
+      </div>
+      <div class="hud-panel">
+        <div class="hud-label">Gesamtumsatz</div>
+        <div class="hud-value money">€${(sm.totalRevenue / 100).toFixed(2)}</div>
+      </div>
+      <div class="hud-panel">
+        <div class="hud-label">Kassenbestand</div>
+        <div class="hud-value money">€${(sm.money / 100).toFixed(2)}</div>
+      </div>
+      <div class="hud-panel">
+        <div class="hud-label">Ruf</div>
+        <div class="hud-value">${sm.reputation}/100</div>
+      </div>
+    </div>
+    
+    <h3 style="color: #4ecdc4; margin-bottom: 1rem;">📊 Tagesbericht (Tag ${sm.day})</h3>
+    <div style="background: #1a1a2e; border: 1px solid #2a2a4a; border-radius: 8px; padding: 1rem;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem;">
+        <div><strong>Kunden heute:</strong> ${sm.dailyCustomers}</div>
+        <div><strong>Umsatz heute:</strong> €${(sm.dailyRevenue / 100).toFixed(2)}</div>
+        <div><strong>Transaktionen:</strong> ${Math.floor(sm.dailyRevenue / 500)}</div>
+        <div><strong>Ø Warenkorb:</strong> €${sm.dailyCustomers > 0 ? (sm.dailyRevenue / sm.dailyCustomers / 100).toFixed(2) : 0}</div>
+      </div>
+    </div>
+    
+    <h3 style="color: #4ecdc4; margin: 1.5rem 0 1rem;">💸 Monatliche Fixkosten</h3>
+    <div style="background: #1a1a2e; border: 1px solid #2a2a4a; border-radius: 8px; padding: 1rem;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.5rem;">
+        <div><strong>Mieten/Strom:</strong> €2.000,00</div>
+        <div><strong>Gehälter (${sm.employees.length} MA):</strong> €${(sm.employees.reduce((s, e) => s + e.salary, 0) / 100).toFixed(2)}</div>
+        <div><strong>Versicherungen:</strong> €500,00</div>
+        <div><strong>Wartung:</strong> €300,00</div>
+        <div style="grid-column: 1/-1; border-top: 1px solid #2a2a4a; padding-top: 0.5rem; margin-top: 0.5rem;">
+          <strong>Gesamt/Monat:</strong> €${(2800 + sm.employees.reduce((s, e) => s + e.salary, 0) / 100).toFixed(2)}
+        </div>
+      </div>
+    </div>
+  `;
+  
+  content.innerHTML = html;
+}
+
+// Update supermarket update loop to handle deliveries, employees, etc.
+function updateSupermarket(delta) {
+  const sm = GameState.supermarket;
+  
+  // Update time
+  sm.time += delta * sm.timeSpeed * 60;
+  
+  // Check open/close hours
+  const hour = Math.floor(sm.time / 60) % 24;
+  const wasOpen = sm.isOpen;
+  sm.isOpen = hour >= sm.openHour && hour < sm.closeHour;
+  
+  if (sm.isOpen && !wasOpen) {
+    showNotification('🏪 Supermarkt geöffnet!', 'info');
+    spawnCustomers();
+  } else if (!sm.isOpen && wasOpen) {
+    showNotification('🔒 Supermarkt geschlossen', 'warning');
+    // Pay daily salaries at closing
+    payDailySalaries();
+    // Reset daily stats
+    sm.dailyCustomers = 0;
+    sm.dailyRevenue = 0;
+    sm.day++;
+    // Generate new customers for next day
+    generateDailyCustomers();
+  }
+  
+  // Process pending deliveries
+  processDeliveries();
+  
+  // Update employees
+  updateEmployees(delta);
+  
+  // Update customers
+  updateCustomers(delta);
+  
+  // Perishables spoil
+  if (Math.random() < delta * 0.001) {
+    checkPerishables();
+  }
+  
+  // Update HUD
+  updateSupermarketHUD();
+}
+
+function processDeliveries() {
+  const sm = GameState.supermarket;
+  if (!sm.pendingOrders) return;
+  
+  const now = sm.time;
+  sm.pendingOrders.forEach(order => {
+    if (!order.delivered && order.arrivalTime <= now) {
+      // Delivery arrived - show notification
+      const product = ProductById[order.productId];
+      showNotification(`🚚 Lieferung angekommen: ${order.quantity}x ${product.name}`, 'info');
+      // Auto-unload after 30 seconds if player doesn't
+      setTimeout(() => {
+        if (!order.delivered) {
+          unloadDeliveryAuto(order);
+        }
+      }, 30000);
+    }
+  });
+}
+
+function unloadDeliveryAuto(order) {
+  const sm = GameState.supermarket;
+  const product = ProductById[order.productId];
+  
+  const shelves = sm.shelves.filter(s => s.productId === order.productId);
+  let remaining = order.quantity;
+  
+  shelves.forEach(shelf => {
+    const space = shelf.maxQuantity - shelf.quantity;
+    const add = Math.min(space, remaining);
+    shelf.quantity += add;
+    remaining -= add;
+  });
+  
+  if (remaining > 0) {
+    if (!sm.backroomStorage) sm.backroomStorage = [];
+    const existing = sm.backroomStorage.find(s => s.productId === order.productId);
+    if (existing) existing.quantity += remaining;
+    else sm.backroomStorage.push({ productId: order.productId, quantity: remaining });
+  }
+  
+  order.delivered = true;
+}
+
+function payDailySalaries() {
+  const sm = GameState.supermarket;
+  const totalSalaries = sm.employees.reduce((sum, e) => sum + e.salary / 30, 0); // daily portion
+  
+  if (sm.money >= totalSalaries) {
+    sm.money -= totalSalaries;
+    showNotification(`💸 Gehälter gezahlt: €${(totalSalaries / 100).toFixed(2)}`, 'info');
+  } else {
+    // Can't pay - employees unhappy
+    sm.employees.forEach(e => e.mood = Math.max(0, e.mood - 20));
+    showNotification('⚠️ Gehälter nicht gezahlt! Mitarbeiter unzufrieden', 'error');
+  }
+  
+  // Daily expenses (rent, utilities)
+  const dailyExpenses = 2800 / 30; // ~93/day
+  sm.money -= dailyExpenses;
+}
+
+function generateDailyCustomers() {
+  // Base customers based on reputation
+  const sm = GameState.supermarket;
+  sm.expectedCustomers = Math.floor(20 + sm.reputation * 0.5 + Math.random() * 10);
+  
+  // Marketing bonuses
+  if (sm.upgrades) {
+    if (sm.upgrades.includes('local_ads')) sm.expectedCustomers += 5;
+    if (sm.upgrades.includes('loyalty_card')) sm.expectedCustomers = Math.floor(sm.expectedCustomers * 1.2);
+  }
+}
+
+function updateEmployees(delta) {
+  const sm = GameState.supermarket;
+  
+  sm.employees.forEach(emp => {
+    // Fatigue increases during work hours
+    const hour = Math.floor(sm.time / 60) % 24;
+    const isWorkHour = hour >= 8 && hour < 22;
+    
+    if (isWorkHour && sm.isOpen) {
+      emp.fatigue = Math.min(100, emp.fatigue + delta * 2);
+      // Efficiency drops with fatigue
+      emp.efficiency = Math.max(0.3, 1 - emp.fatigue / 150);
+    } else {
+      // Recovery after hours
+      emp.fatigue = Math.max(0, emp.fatigue - delta * 5);
+      emp.efficiency = Math.min(1, emp.efficiency + delta * 0.5);
+    }
+    
+    // Mood changes
+    if (emp.fatigue > 80) emp.mood = Math.max(0, emp.mood - delta * 5);
+    else if (emp.fatigue < 30) emp.mood = Math.min(100, emp.mood + delta * 2);
+    
+    // Auto-restock by stockers
+    if (emp.role === 'stocker' && isWorkHour && sm.isOpen && Math.random() < delta * emp.efficiency * 0.1) {
+      autoRestock(emp);
+    }
+    
+    // Cleaners improve reputation
+    if (emp.role === 'cleaner' && isWorkHour && sm.isOpen && Math.random() < delta * 0.05) {
+      sm.reputation = Math.min(100, sm.reputation + 0.1);
+    }
+  });
+}
+
+function autoRestock(employee) {
+  const sm = GameState.supermarket;
+  
+  // Find empty shelves
+  const emptyShelves = sm.shelves.filter(s => s.quantity < s.maxQuantity * 0.3);
+  if (emptyShelves.length === 0) return;
+  
+  // Pick random shelf
+  const shelf = emptyShelves[Math.floor(Math.random() * emptyShelves.length)];
+  const product = ProductById[shelf.productId];
+  
+  // Check backroom storage
+  let fromBackroom = 0;
+  if (sm.backroomStorage) {
+    const storage = sm.backroomStorage.find(s => s.productId === shelf.productId);
+    if (storage && storage.quantity > 0) {
+      fromBackroom = Math.min(storage.quantity, shelf.maxQuantity - shelf.quantity);
+      storage.quantity -= fromBackroom;
+      shelf.quantity += fromBackroom;
+    }
+  }
+  
+  // Rest from shelf max
+  const fromMax = Math.min(shelf.maxQuantity - shelf.quantity, 5);
+  shelf.quantity += fromMax;
+  
+  const total = fromBackroom + fromMax;
+  if (total > 0) {
+    showNotification(`📦 ${employee.name} füllte ${total}x ${product.name} auf`, 'info');
+  }
+}
+
+function updateCustomers(delta) {
+  // Simple customer simulation
+  const sm = GameState.supermarket;
+  
+  if (!sm.isOpen) return;
+  
+  // Spawn customers periodically
+  if (!sm.nextCustomerSpawn) sm.nextCustomerSpawn = 0;
+  sm.nextCustomerSpawn -= delta;
+  
+  if (sm.nextCustomerSpawn <= 0 && sm.dailyCustomers < (sm.expectedCustomers || 30)) {
+    sm.nextCustomerSpawn = 30 + Math.random() * 60; // 30-90 seconds
+    sm.dailyCustomers++;
+    
+    // Customer buys something
+    simulateCustomerPurchase();
+  }
+}
+
+function simulateCustomerPurchase() {
+  const sm = GameState.supermarket;
+  
+  // Pick random products from shelves that have stock
+  const stockedShelves = sm.shelves.filter(s => s.quantity > 0);
+  if (stockedShelves.length === 0) return;
+  
+  const numItems = 1 + Math.floor(Math.random() * 5);
+  let total = 0;
+  
+  for (let i = 0; i < numItems; i++) {
+    const shelf = stockedShelves[Math.floor(Math.random() * stockedShelves.length)];
+    if (shelf.quantity <= 0) continue;
+    
+    const product = ProductById[shelf.productId];
+    shelf.quantity--;
+    total += product.sellPrice;
+  }
+  
+  if (total > 0) {
+    sm.money += total;
+    sm.dailyRevenue += total;
+    sm.totalRevenue += total;
+    
+    // Small reputation gain
+    sm.reputation = Math.min(100, sm.reputation + 0.05);
+  }
+}
+
+function checkPerishables() {
+  const sm = GameState.supermarket;
+  
+  sm.shelves.forEach(shelf => {
+    const product = ProductById[shelf.productId];
+    if (product && product.perishable && shelf.quantity > 0) {
+      // Small chance to spoil
+      if (Math.random() < 0.01) {
+        const spoiled = Math.ceil(shelf.quantity * 0.1);
+        shelf.quantity = Math.max(0, shelf.quantity - spoiled);
+        sm.money -= product.buyPrice * spoiled; // Loss
+        showNotification(`🗑️ ${spoiled}x ${product.name} verdorben!`, 'warning');
+      }
+    }
+  });
+}
+
+function spawnCustomers() {
+  // Called when store opens
+  generateDailyCustomers();
 }
 
 // ============ UI ============
