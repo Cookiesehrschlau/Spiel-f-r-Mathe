@@ -99,6 +99,7 @@
     @keyframes fadeIn { from { opacity: 0; transform: translateX(-50%) translateY(10px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
     
     .notification { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); background: rgba(15, 15, 25, 0.95); border: 1px solid #2ecc71; color: #2ecc71; padding: 0.75rem 1.5rem; border-radius: 8px; font-weight: 600; z-index: 100; animation: slideUp 0.3s ease-out; }
+    .notification.success { border-color: #2ecc71; color: #2ecc71; }
     .notification.warning { border-color: #f39c12; color: #f39c12; }
     .notification.error { border-color: #e74c3c; color: #e74c3c; }
     .notification.info { border-color: #3498db; color: #3498db; }
@@ -195,6 +196,10 @@
     <div class="hud-panel mini">
       <div class="hud-label">Geld</div>
       <div class="hud-value money" id="hudMoney">€5.000,00</div>
+    </div>
+    <div class="hud-panel mini">
+      <div class="hud-label">Warenkorb</div>
+      <div class="hud-value" id="hudCart">0/20</div>
     </div>
     <div class="hotbar" id="hotbar"></div>
     <div class="hud-panel mini">

@@ -7,7 +7,6 @@ const GameState = {
   currentScreen: 'mainMenu',
   isPaused: false,
   character: {
-    // Body proportions (realistic human ratios)
     height: 1.75,
     headSize: 0.24,
     torsoHeight: 0.65,
@@ -15,7 +14,6 @@ const GameState = {
     armLength: 0.65,
     shoulderWidth: 0.45,
     hipWidth: 0.35,
-    // Customization
     skinTone: 0,
     hairStyle: 0,
     hairColor: 0,
@@ -67,7 +65,106 @@ const GameState = {
   },
   saves: [],
   currentSaveId: null,
+  
+  // ============ SUPERMARKET GAME STATE (Step 2) ============
+  supermarket: {
+    money: 5000,           // Starting money in cents (€50.00)
+    day: 1,
+    time: 8 * 60,          // Minutes since midnight (8:00 AM)
+    timeSpeed: 1,          // Minutes per real second
+    isOpen: false,
+    openHour: 8,
+    closeHour: 22,
+    
+    // Player inventory (what they're carrying)
+    inventory: [],         // [{productId, quantity, price}]
+    maxInventoryWeight: 20, // kg
+    currentWeight: 0,
+    
+    // Shopping cart
+    cart: [],              // Products in cart
+    maxCartItems: 20,
+    
+    // Store state
+    shelves: [],           // Shelf data: {id, productId, quantity, maxQuantity, position, restockPrice}
+    products: [],          // Product catalog
+    employees: [],         // Hired employees
+    upgrades: [],          // Purchased upgrades
+    
+    // Stats
+    reputation: 50,        // 0-100
+    dailyCustomers: 0,
+    dailyRevenue: 0,
+    totalRevenue: 0,
+  },
 };
+
+// ============ PRODUCT CATALOG ============
+const ProductCatalog = [
+  // Obst & Gemüse
+  { id: 'apple', name: 'Äpfel', category: 'produce', buyPrice: 80, sellPrice: 150, weight: 0.2, icon: '🍎', perishable: true, shelfLife: 7 },
+  { id: 'banana', name: 'Bananen', category: 'produce', buyPrice: 60, sellPrice: 120, weight: 0.15, icon: '🍌', perishable: true, shelfLife: 5 },
+  { id: 'orange', name: 'Orangen', category: 'produce', buyPrice: 90, sellPrice: 160, weight: 0.2, icon: '🍊', perishable: true, shelfLife: 7 },
+  { id: 'tomato', name: 'Tomaten', category: 'produce', buyPrice: 100, sellPrice: 180, weight: 0.15, icon: '🍅', perishable: true, shelfLife: 4 },
+  { id: 'lettuce', name: 'Salat', category: 'produce', buyPrice: 70, sellPrice: 140, weight: 0.3, icon: '🥬', perishable: true, shelfLife: 3 },
+  { id: 'carrot', name: 'Möhren', category: 'produce', buyPrice: 50, sellPrice: 100, weight: 0.2, icon: '🥕', perishable: true, shelfLife: 10 },
+  { id: 'onion', name: 'Zwiebeln', category: 'produce', buyPrice: 40, sellPrice: 90, weight: 0.2, icon: '🧅', perishable: true, shelfLife: 14 },
+  { id: 'potato', name: 'Kartoffeln', category: 'produce', buyPrice: 30, sellPrice: 80, weight: 0.5, icon: '🥔', perishable: true, shelfLife: 21 },
+  
+  // Molkerei
+  { id: 'milk', name: 'Vollmilch 1L', category: 'dairy', buyPrice: 90, sellPrice: 149, weight: 1.0, icon: '🥛', perishable: true, shelfLife: 5 },
+  { id: 'cheese', name: 'Gouda 200g', category: 'dairy', buyPrice: 150, sellPrice: 249, weight: 0.2, icon: '🧀', perishable: true, shelfLife: 14 },
+  { id: 'butter', name: 'Butter 250g', category: 'dairy', buyPrice: 120, sellPrice: 199, weight: 0.25, icon: '🧈', perishable: true, shelfLife: 21 },
+  { id: 'yogurt', name: 'Joghurt 500g', category: 'dairy', buyPrice: 80, sellPrice: 139, weight: 0.5, icon: '🥣', perishable: true, shelfLife: 10 },
+  { id: 'eggs', name: 'Eier 10er', category: 'dairy', buyPrice: 180, sellPrice: 279, weight: 0.6, icon: '🥚', perishable: true, shelfLife: 14 },
+  
+  // Bäckerei
+  { id: 'bread', name: 'Vollkornbrot', category: 'bakery', buyPrice: 120, sellPrice: 229, weight: 0.5, icon: '🍞', perishable: true, shelfLife: 3 },
+  { id: 'bun', name: 'Brötchen 6er', category: 'bakery', buyPrice: 90, sellPrice: 169, weight: 0.3, icon: '🥖', perishable: true, shelfLife: 2 },
+  { id: 'croissant', name: 'Croissants 4er', category: 'bakery', buyPrice: 110, sellPrice: 199, weight: 0.2, icon: '🥐', perishable: true, shelfLife: 2 },
+  
+  // Fleisch & Wurst
+  { id: 'chicken', name: 'Hähnchenbrust 500g', category: 'meat', buyPrice: 350, sellPrice: 599, weight: 0.5, icon: '🍗', perishable: true, shelfLife: 4 },
+  { id: 'beef', name: 'Rinderhack 500g', category: 'meat', buyPrice: 400, sellPrice: 699, weight: 0.5, icon: '🥩', perishable: true, shelfLife: 3 },
+  { id: 'salami', name: 'Salami 150g', category: 'meat', buyPrice: 150, sellPrice: 269, weight: 0.15, icon: '🥩', perishable: true, shelfLife: 14 },
+  { id: 'ham', name: 'Kochschinken 100g', category: 'meat', buyPrice: 120, sellPrice: 219, weight: 0.1, icon: '🍖', perishable: true, shelfLife: 7 },
+  
+  // Getränke
+  { id: 'water', name: 'Wasser 1.5L', category: 'drinks', buyPrice: 30, sellPrice: 69, weight: 1.5, icon: '💧', perishable: false, shelfLife: 365 },
+  { id: 'cola', name: 'Cola 1L', category: 'drinks', buyPrice: 70, sellPrice: 149, weight: 1.0, icon: '🥤', perishable: false, shelfLife: 180 },
+  { id: 'juice', name: 'Orangensaft 1L', category: 'drinks', buyPrice: 100, sellPrice: 189, weight: 1.0, icon: '🧃', perishable: true, shelfLife: 30 },
+  { id: 'beer', name: 'Bier 6x0.5L', category: 'drinks', buyPrice: 350, sellPrice: 599, weight: 3.5, icon: '🍺', perishable: false, shelfLife: 180 },
+  { id: 'wine', name: 'Rotwein 0.75L', category: 'drinks', buyPrice: 400, sellPrice: 799, weight: 1.2, icon: '🍷', perishable: false, shelfLife: 365 },
+  
+  // Trockenwaren
+  { id: 'pasta', name: 'Nudeln 500g', category: 'pantry', buyPrice: 70, sellPrice: 139, weight: 0.5, icon: '🍝', perishable: false, shelfLife: 365 },
+  { id: 'rice', name: 'Reis 1kg', category: 'pantry', buyPrice: 120, sellPrice: 219, weight: 1.0, icon: '🍚', perishable: false, shelfLife: 365 },
+  { id: 'flour', name: 'Mehl 1kg', category: 'pantry', buyPrice: 50, sellPrice: 99, weight: 1.0, icon: '🌾', perishable: false, shelfLife: 180 },
+  { id: 'sugar', name: 'Zucker 1kg', category: 'pantry', buyPrice: 80, sellPrice: 149, weight: 1.0, icon: '🍬', perishable: false, shelfLife: 365 },
+  { id: 'oil', name: 'Sonnenblumenöl 1L', category: 'pantry', buyPrice: 180, sellPrice: 329, weight: 1.0, icon: '🫒', perishable: false, shelfLife: 365 },
+  
+  // Snacks & Süßes
+  { id: 'chips', name: 'Kartoffelchips 200g', category: 'snacks', buyPrice: 100, sellPrice: 199, weight: 0.2, icon: '🍟', perishable: false, shelfLife: 90 },
+  { id: 'chocolate', name: 'Schokolade 100g', category: 'snacks', buyPrice: 80, sellPrice: 159, weight: 0.1, icon: '🍫', perishable: false, shelfLife: 180 },
+  { id: 'cookies', name: 'Kekse 200g', category: 'snacks', buyPrice: 90, sellPrice: 179, weight: 0.2, icon: '🍪', perishable: false, shelfLife: 120 },
+  { id: 'icecream', name: 'Eiscreme 500ml', category: 'snacks', buyPrice: 200, sellPrice: 379, weight: 0.5, icon: '🍦', perishable: true, shelfLife: 30 },
+  
+  // Haushalt
+  { id: 'soap', name: 'Flüssigseife 500ml', category: 'household', buyPrice: 150, sellPrice: 279, weight: 0.5, icon: '🧴', perishable: false, shelfLife: 365 },
+  { id: 'shampoo', name: 'Shampoo 250ml', category: 'household', buyPrice: 200, sellPrice: 369, weight: 0.25, icon: '🧴', perishable: false, shelfLife: 365 },
+  { id: 'toothpaste', name: 'Zahnpasta 75ml', category: 'household', buyPrice: 120, sellPrice: 229, weight: 0.1, icon: '🦷', perishable: false, shelfLife: 365 },
+  { id: 'detergent', name: 'Waschmittel 1.5L', category: 'household', buyPrice: 350, sellPrice: 599, weight: 1.5, icon: '🧺', perishable: false, shelfLife: 365 },
+  { id: 'toilet_paper', name: 'Toilettenpapier 8 Rollen', category: 'household', buyPrice: 250, sellPrice: 449, weight: 0.8, icon: '🧻', perishable: false, shelfLife: 365 },
+  
+  // Tiefkühl
+  { id: 'pizza', name: 'Pizza Salami', category: 'frozen', buyPrice: 250, sellPrice: 449, weight: 0.4, icon: '🍕', perishable: true, shelfLife: 60 },
+  { id: 'fries', name: 'Pommes frites 1kg', category: 'frozen', buyPrice: 150, sellPrice: 279, weight: 1.0, icon: '🍟', perishable: true, shelfLife: 90 },
+  { id: 'veggies_frozen', name: 'Gemüse-Mix 1kg', category: 'frozen', buyPrice: 180, sellPrice: 329, weight: 1.0, icon: '🥦', perishable: true, shelfLife: 120 },
+];
+
+// Product lookup
+const ProductById = {};
+ProductCatalog.forEach(p => ProductById[p.id] = p);
 
 // ============ THREE.JS SETUP ============
 let scene, camera, renderer, character, characterMixer, clock;
@@ -1149,20 +1246,621 @@ function createEnvironment() {
   ground.receiveShadow = true;
   scene.add(ground);
   
-  // Ground grid helper for scale reference
-  const gridHelper = new THREE.GridHelper(100, 100, 0x4a7c59, 0x3a5c49);
-  gridHelper.position.y = 0.01;
-  scene.add(gridHelper);
-  
   // Simple supermarket building
   createSupermarketBuilding();
   
   // Parking lot
   createParkingLot();
   
+  // Supermarket interior
+  createSupermarketInterior();
+  
   // Props
   createProps();
 }
+
+function createSupermarketInterior() {
+  // Initialize store shelves with products
+  initializeStoreShelves();
+  
+  // Floor inside supermarket (different material)
+  const floorGeo = new THREE.PlaneGeometry(55, 35);
+  const floorMat = new THREE.MeshStandardMaterial({ 
+    color: 0xE8E8E8,
+    roughness: 0.3,
+    metalness: 0.1,
+  });
+  const floor = new THREE.Mesh(floorGeo, floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(0, 0.02, 30);
+  floor.receiveShadow = true;
+  scene.add(floor);
+  
+  // Checkout counters
+  createCheckoutCounters();
+  
+  // Entrance area
+  createEntranceArea();
+  
+  // Office/backroom door
+  createBackroom();
+  
+  // Price signs
+  createPriceSigns();
+}
+
+function initializeStoreShelves() {
+  // Define shelf layout: rows of shelves with products
+  const shelfLayout = [
+    // Aisle 1: Produce (left wall)
+    { x: -22, z: 15, rotation: Math.PI / 2, length: 25, category: 'produce', side: 'left' },
+    // Aisle 2: Dairy (back left)
+    { x: -15, z: 40, rotation: 0, length: 15, category: 'dairy', side: 'back' },
+    // Aisle 3: Bakery (back)
+    { x: 0, z: 40, rotation: 0, length: 15, category: 'bakery', side: 'back' },
+    // Aisle 4: Meat (back right)
+    { x: 15, z: 40, rotation: 0, length: 15, category: 'meat', side: 'back' },
+    // Aisle 5: Drinks (right wall)
+    { x: 22, z: 10, rotation: -Math.PI / 2, length: 20, category: 'drinks', side: 'right' },
+    // Aisle 6: Pantry (middle left)
+    { x: -10, z: 25, rotation: 0, length: 12, category: 'pantry', side: 'middle' },
+    // Aisle 7: Snacks (middle)
+    { x: 2, z: 25, rotation: 0, length: 12, category: 'snacks', side: 'middle' },
+    // Aisle 8: Household (middle right)
+    { x: 14, z: 25, rotation: 0, length: 12, category: 'household', side: 'middle' },
+    // Aisle 9: Frozen (front)
+    { x: -5, z: 12, rotation: 0, length: 20, category: 'frozen', side: 'front' },
+  ];
+  
+  const shelfMat = new THREE.MeshStandardMaterial({ 
+    color: 0x8B7355,
+    roughness: 0.7,
+    metalness: 0.1,
+  });
+  const shelfBoardMat = new THREE.MeshStandardMaterial({ 
+    color: 0xD4C4A8,
+    roughness: 0.8,
+    metalness: 0.0,
+  });
+  
+  shelfLayout.forEach((layout, layoutIndex) => {
+    const productsInCategory = ProductCatalog.filter(p => p.category === layout.category);
+    if (productsInCategory.length === 0) return;
+    
+    const shelfCount = Math.ceil(layout.length / 3);
+    const spacing = layout.length / shelfCount;
+    
+    for (let s = 0; s < shelfCount; s++) {
+      const shelfX = layout.x + (s - (shelfCount - 1) / 2) * spacing;
+      const shelfZ = layout.z;
+      
+      // Create shelf unit
+      const shelfGroup = new THREE.Group();
+      shelfGroup.position.set(shelfX, 0, shelfZ);
+      shelfGroup.rotation.y = layout.rotation;
+      
+      // Shelf posts (4 corners)
+      const postGeo = new THREE.CylinderGeometry(0.08, 0.08, 2.2, 8);
+      [-1.2, 1.2].forEach(px => {
+        [-0.4, 0.4].forEach(pz => {
+          const post = new THREE.Mesh(postGeo, shelfMat);
+          post.position.set(px, 1.1, pz);
+          post.castShadow = true;
+          shelfGroup.add(post);
+        });
+      });
+      
+      // Shelves (4 levels)
+      for (let level = 0; level < 4; level++) {
+        const y = 0.4 + level * 0.5;
+        const boardGeo = new THREE.BoxGeometry(2.6, 0.04, 0.8);
+        const board = new THREE.Mesh(boardGeo, shelfBoardMat);
+        board.position.set(0, y, 0);
+        board.receiveShadow = true;
+        board.castShadow = true;
+        shelfGroup.add(board);
+        
+        // Place products on this shelf
+        const productsPerShelf = 5;
+        productsInCategory.slice(level * productsPerShelf, (level + 1) * productsPerShelf).forEach((product, pi) => {
+          if (!product) return;
+          
+          const productX = -1.1 + (pi + 1) * (2.2 / (productsPerShelf + 1));
+          
+          // Create product mesh
+          const productMesh = createProductMesh(product);
+          productMesh.position.set(productX, y + 0.15, 0);
+          productMesh.userData = { 
+            ...product, 
+            shelfId: `${layoutIndex}-${s}-${level}-${pi}`,
+            interactable: true,
+            type: 'product',
+            onShelf: true
+          };
+          shelfGroup.add(productMesh);
+          
+          // Register shelf data
+          GameState.supermarket.shelves.push({
+            id: `${layoutIndex}-${s}-${level}-${pi}`,
+            productId: product.id,
+            quantity: 10 + Math.floor(Math.random() * 10),
+            maxQuantity: 20,
+            position: new THREE.Vector3(shelfX + productX, y + 0.15, shelfZ),
+            rotation: layout.rotation,
+            restockPrice: product.buyPrice,
+            shelfGroup: shelfGroup,
+            productMesh: productMesh
+          });
+        });
+      }
+      
+      // Top sign
+      const signGeo = new THREE.PlaneGeometry(2.5, 0.4);
+      const categoryNames = {
+        produce: '🥦 Obst & Gemüse',
+        dairy: '🥛 Molkerei',
+        bakery: '🍞 Bäckerei',
+        meat: '🥩 Fleisch & Wurst',
+        drinks: '🥤 Getränke',
+        pantry: '🍚 Trockenwaren',
+        snacks: '🍫 Snacks',
+        household: '🧽 Haushalt',
+        frozen: '🧊 Tiefkühl'
+      };
+      const signMat = new THREE.MeshStandardMaterial({ 
+        color: 0x2C3E50,
+        roughness: 0.5,
+        emissive: 0x2C3E50,
+        emissiveIntensity: 0.2
+      });
+      const sign = new THREE.Mesh(signGeo, signMat);
+      sign.position.set(0, 2.3, 0.45);
+      sign.rotation.x = -Math.PI / 12;
+      shelfGroup.add(sign);
+      
+      // Category label (using sprite)
+      const canvas = document.createElement('canvas');
+      canvas.width = 256; canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ECF0F1';
+      ctx.font = 'bold 32px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText(categoryNames[layout.category] || layout.category, 128, 40);
+      const texture = new THREE.CanvasTexture(canvas);
+      const labelMat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+      const label = new THREE.Sprite(labelMat);
+      label.position.set(0, 2.3, 0.5);
+      label.scale.set(2.5, 0.4, 1);
+      shelfGroup.add(label);
+      
+      scene.add(shelfGroup);
+    }
+  });
+}
+
+function createProductMesh(product) {
+  const group = new THREE.Group();
+  
+  // Create product shape based on category
+  let mesh;
+  const scale = 0.12;
+  
+  switch(product.category) {
+    case 'produce':
+      // Round-ish shapes for fruits/veggies
+      const produceGeo = new THREE.SphereGeometry(scale, 12, 12);
+      const produceMat = new THREE.MeshStandardMaterial({ 
+        color: getProductColor(product.id),
+        roughness: 0.6,
+        metalness: 0.0
+      });
+      mesh = new THREE.Mesh(produceGeo, produceMat);
+      mesh.scale.set(1, 0.8, 1);
+      break;
+      
+    case 'dairy':
+      // Box shapes for milk, cheese, etc.
+      const dairyGeo = new THREE.BoxGeometry(scale * 1.2, scale * 1.8, scale);
+      const dairyMat = new THREE.MeshStandardMaterial({ 
+        color: getProductColor(product.id),
+        roughness: 0.5,
+        metalness: 0.0
+      });
+      mesh = new THREE.Mesh(dairyGeo, dairyMat);
+      break;
+      
+    case 'bakery':
+      const bakeryGeo = new THREE.BoxGeometry(scale * 1.5, scale * 0.8, scale * 1.2);
+      const bakeryMat = new THREE.MeshStandardMaterial({ 
+        color: 0xD4A574,
+        roughness: 0.7
+      });
+      mesh = new THREE.Mesh(bakeryGeo, bakeryMat);
+      break;
+      
+    case 'meat':
+      const meatGeo = new THREE.BoxGeometry(scale * 1.3, scale * 0.5, scale * 1.5);
+      const meatMat = new THREE.MeshStandardMaterial({ 
+        color: 0xC0392B,
+        roughness: 0.8
+      });
+      mesh = new THREE.Mesh(meatGeo, meatMat);
+      break;
+      
+    case 'drinks':
+      const drinkGeo = new THREE.CylinderGeometry(scale * 0.5, scale * 0.5, scale * 2.2, 12);
+      const drinkMat = new THREE.MeshStandardMaterial({ 
+        color: getProductColor(product.id),
+        roughness: 0.3,
+        metalness: 0.2
+      });
+      mesh = new THREE.Mesh(drinkGeo, drinkMat);
+      break;
+      
+    case 'frozen':
+      const frozenGeo = new THREE.BoxGeometry(scale * 1.4, scale * 1.2, scale * 0.8);
+      const frozenMat = new THREE.MeshStandardMaterial({ 
+        color: 0x87CEEB,
+        roughness: 0.4,
+        metalness: 0.1
+      });
+      mesh = new THREE.Mesh(frozenGeo, frozenMat);
+      break;
+      
+    default:
+      const defaultGeo = new THREE.BoxGeometry(scale, scale * 1.5, scale);
+      const defaultMat = new THREE.MeshStandardMaterial({ 
+        color: getProductColor(product.id),
+        roughness: 0.6
+      });
+      mesh = new THREE.Mesh(defaultGeo, defaultMat);
+  }
+  
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  group.add(mesh);
+  
+  // Add label
+  const canvas = document.createElement('canvas');
+  canvas.width = 128; canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = 'rgba(0,0,0,0.7)';
+  ctx.fillRect(0, 0, 128, 64);
+  ctx.fillStyle = '#FFF';
+  ctx.font = '11px Arial';
+  ctx.textAlign = 'center';
+  const name = product.name.length > 12 ? product.name.substring(0, 10) + '..' : product.name;
+  ctx.fillText(name, 64, 22);
+  ctx.fillText(`${(product.sellPrice / 100).toFixed(2)}€`, 64, 42);
+  const texture = new THREE.CanvasTexture(canvas);
+  const labelMat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+  const label = new THREE.Sprite(labelMat);
+  label.position.set(0, scale * 1.5, 0);
+  label.scale.set(0.4, 0.2, 1);
+  group.add(label);
+  
+  return group;
+}
+
+function getProductColor(productId) {
+  const colors = {
+    apple: 0xE74C3C, banana: 0xF1C40F, orange: 0xE67E22, tomato: 0xC0392B,
+    lettuce: 0x27AE60, carrot: 0xE67E22, onion: 0xF5E6C8, potato: 0xD4A574,
+    milk: 0xFFFFFF, cheese: 0xF39C12, butter: 0xFDEBD0, yogurt: 0xFFFFFF, eggs: 0xFFF8DC,
+    bread: 0xD4A574, bun: 0xE8C58E, croissant: 0xF5DEB3,
+    chicken: 0xF5E6C8, beef: 0x8B0000, salami: 0xC0392B, ham: 0xE67E22,
+    water: 0x87CEEB, cola: 0x2C3E50, juice: 0xF39C12, beer: 0xF39C12, wine: 0x8B0000,
+    pasta: 0xF5DEB3, rice: 0xFFFFFF, flour: 0xFFFFFF, sugar: 0xFFFFFF, oil: 0xF39C12,
+    chips: 0xE67E22, chocolate: 0x4A2C2A, cookies: 0xD4A574, icecream: 0xF5E6C8,
+    soap: 0x87CEEB, shampoo: 0xF39C12, toothpaste: 0xFFFFFF, detergent: 0x3498DB, toilet_paper: 0xFFFFFF,
+    pizza: 0xE67E22, fries: 0xF5DEB3, veggies_frozen: 0x27AE60,
+  };
+  return colors[productId] || 0xBDC3C7;
+}
+
+function createCheckoutCounters() {
+  const counterMat = new THREE.MeshStandardMaterial({ 
+    color: 0x2C3E50,
+    roughness: 0.6,
+    metalness: 0.1,
+  });
+  const screenMat = new THREE.MeshStandardMaterial({ 
+    color: 0x000000,
+    emissive: 0x00FF88,
+    emissiveIntensity: 0.5,
+    roughness: 0.1,
+  });
+  const beltMat = new THREE.MeshStandardMaterial({ 
+    color: 0x1A1A2E,
+    roughness: 0.9,
+  });
+  
+  // 3 checkout counters
+  for (let i = 0; i < 3; i++) {
+    const x = -6 + i * 6;
+    const z = 18;
+    
+    const counter = new THREE.Group();
+    counter.position.set(x, 0, z);
+    
+    // Counter body
+    const bodyGeo = new THREE.BoxGeometry(3.5, 1.1, 1.5);
+    const body = new THREE.Mesh(bodyGeo, counterMat);
+    body.position.y = 0.55;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    counter.add(body);
+    
+    // Conveyor belt
+    const beltGeo = new THREE.BoxGeometry(3.5, 0.05, 2.5);
+    const belt = new THREE.Mesh(beltGeo, beltMat);
+    belt.position.set(0, 1.1, 0.8);
+    counter.add(belt);
+    
+    // Scanner
+    const scannerGeo = new THREE.BoxGeometry(0.3, 0.15, 0.3);
+    const scanner = new THREE.Mesh(scannerGeo, new THREE.MeshStandardMaterial({ color: 0x1A1A1A }));
+    scanner.position.set(-1.2, 1.2, 0.5);
+    counter.add(scanner);
+    
+    // Scanner glass
+    const glassGeo = new THREE.BoxGeometry(0.25, 0.02, 0.25);
+    const glass = new THREE.Mesh(glassGeo, new THREE.MeshStandardMaterial({ 
+      color: 0x00FF88, 
+      emissive: 0x00FF88, 
+      emissiveIntensity: 1,
+      transparent: true,
+      opacity: 0.5
+    }));
+    glass.position.set(-1.2, 1.25, 0.5);
+    counter.add(glass);
+    
+    // Screen
+    const screenGeo = new THREE.PlaneGeometry(0.6, 0.4);
+    const screen = new THREE.Mesh(screenGeo, screenMat);
+    screen.position.set(1.2, 1.5, 0.76);
+    screen.rotation.y = Math.PI;
+    counter.add(screen);
+    
+    // Receipt printer
+    const printerGeo = new THREE.BoxGeometry(0.2, 0.2, 0.15);
+    const printer = new THREE.Mesh(printerGeo, new THREE.MeshStandardMaterial({ color: 0x34495E }));
+    printer.position.set(1.5, 1.25, -0.5);
+    counter.add(printer);
+    
+    // Register number
+    const canvas = document.createElement('canvas');
+    canvas.width = 128; canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ECF0F1';
+    ctx.font = 'bold 40px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText(`Kasse ${i + 1}`, 64, 40);
+    const texture = new THREE.CanvasTexture(canvas);
+    const labelMat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+    const label = new THREE.Sprite(labelMat);
+    label.position.set(0, 1.6, -0.8);
+    label.scale.set(1.5, 0.75, 1);
+    counter.add(label);
+    
+    // Queue markers
+    for (let q = 1; q <= 4; q++) {
+      const markerGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.05, 8);
+      const markerMat = new THREE.MeshStandardMaterial({ 
+        color: 0xE74C3C,
+        emissive: 0xE74C3C,
+        emissiveIntensity: 0.3
+      });
+      const marker = new THREE.Mesh(markerGeo, markerMat);
+      marker.position.set(x - 1.5 + q * 0.8, 0.03, z - 3);
+      scene.add(marker);
+    }
+    
+    counter.userData = { 
+      type: 'checkout', 
+      registerId: i,
+      interactable: true,
+      queue: []
+    };
+    
+    scene.add(counter);
+  }
+}
+
+function createEntranceArea() {
+  // Shopping cart rack
+  const rackMat = new THREE.MeshStandardMaterial({ 
+    color: 0x7F8C8D,
+    metalness: 0.7,
+    roughness: 0.3,
+  });
+  
+  const rack = new THREE.Group();
+  rack.position.set(-10, 0, 8);
+  
+  // Cart rack base
+  const baseGeo = new THREE.BoxGeometry(8, 0.3, 2);
+  const base = new THREE.Mesh(baseGeo, rackMat);
+  base.position.y = 0.15;
+  rack.add(base);
+  
+  // Vertical posts
+  const postGeo = new THREE.CylinderGeometry(0.05, 0.05, 1.5, 8);
+  [-3.5, 3.5].forEach(px => {
+    [-0.8, 0.8].forEach(pz => {
+      const post = new THREE.Mesh(postGeo, rackMat);
+      post.position.set(px, 0.9, pz);
+      rack.add(post);
+    });
+  });
+  
+  // Sign
+  const signGeo = new THREE.PlaneGeometry(3, 0.5);
+  const signCanvas = document.createElement('canvas');
+  signCanvas.width = 300; signCanvas.height = 60;
+  const signCtx = signCanvas.getContext('2d');
+  signCtx.fillStyle = '#2C3E50';
+  signCtx.fillRect(0, 0, 300, 60);
+  signCtx.fillStyle = '#ECF0F1';
+  signCtx.font = 'bold 32px Arial';
+  signCtx.textAlign = 'center';
+  signCtx.fillText('🛒 Einkaufswagen', 150, 40);
+  const signTexture = new THREE.CanvasTexture(signCanvas);
+  const signMat = new THREE.MeshStandardMaterial({ 
+    map: signTexture,
+    transparent: true
+  });
+  const sign = new THREE.Mesh(signGeo, signMat);
+  sign.position.set(0, 1.8, 1.1);
+  rack.add(sign);
+  
+  scene.add(rack);
+  
+  // Place some carts
+  for (let i = 0; i < 4; i++) {
+    createShoppingCart(-12 + i * 2.5, 0, 6);
+  }
+  
+  // Welcome mat
+  const matGeo = new THREE.PlaneGeometry(4, 1.5);
+  const matMat = new THREE.MeshStandardMaterial({ 
+    color: 0xE74C3C,
+    roughness: 0.9
+  });
+  const mat = new THREE.Mesh(matGeo, matMat);
+  mat.rotation.x = -Math.PI / 2;
+  mat.position.set(0, 0.02, 8);
+  scene.add(mat);
+}
+
+function createBackroom() {
+  // Backroom door
+  const doorMat = new THREE.MeshStandardMaterial({ 
+    color: 0x8B4513,
+    roughness: 0.7,
+  });
+  
+  const doorGeo = new THREE.BoxGeometry(1.5, 2.5, 0.1);
+  const door = new THREE.Mesh(doorGeo, doorMat);
+  door.position.set(20, 1.25, 45);
+  door.userData = { type: 'backroom', interactable: true };
+  scene.add(door);
+  
+  // Sign
+  const signGeo = new THREE.PlaneGeometry(1.2, 0.3);
+  const signCanvas = document.createElement('canvas');
+  signCanvas.width = 200; signCanvas.height = 60;
+  const signCtx = signCanvas.getContext('2d');
+  signCtx.fillStyle = '#2C3E50';
+  signCtx.fillRect(0, 0, 200, 60);
+  signCtx.fillStyle = '#ECF0F1';
+  signCtx.font = 'bold 28px Arial';
+  signCtx.textAlign = 'center';
+  signCtx.fillText('🚪 Lager', 100, 40);
+  const signTexture = new THREE.CanvasTexture(signCanvas);
+  const signMat = new THREE.MeshStandardMaterial({ 
+    map: signTexture,
+    transparent: true
+  });
+  const sign = new THREE.Mesh(signGeo, signMat);
+  sign.position.set(20, 1.5, 45.1);
+  scene.add(sign);
+  
+  // Delivery area
+  const deliveryGeo = new THREE.PlaneGeometry(8, 6);
+  const deliveryMat = new THREE.MeshStandardMaterial({ 
+    color: 0x95A5A6,
+    roughness: 0.9
+  });
+  const delivery = new THREE.Mesh(deliveryGeo, deliveryMat);
+  delivery.rotation.x = -Math.PI / 2;
+  delivery.position.set(20, 0.02, 52);
+  scene.add(delivery);
+  
+  // Delivery truck (simple)
+  createDeliveryTruck(20, 0, 56);
+}
+
+function createDeliveryTruck(x, y, z) {
+  const truckMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.5, metalness: 0.3 });
+  const truckDarkMat = new THREE.MeshStandardMaterial({ color: 0x34495E, roughness: 0.5 });
+  
+  const truck = new THREE.Group();
+  
+  // Cab
+  const cabGeo = new THREE.BoxGeometry(2.5, 2.5, 2);
+  const cab = new THREE.Mesh(cabGeo, truckMat);
+  cab.position.set(0, 1.25, 1.5);
+  cab.castShadow = true;
+  truck.add(cab);
+  
+  // Windshield
+  const wsGeo = new THREE.PlaneGeometry(2, 1.5);
+  const wsMat = new THREE.MeshStandardMaterial({ color: 0x87CEEB, transparent: true, opacity: 0.3, side: THREE.DoubleSide });
+  const ws = new THREE.Mesh(wsGeo, wsMat);
+  ws.position.set(0, 1.5, 2.51);
+  truck.add(ws);
+  
+  // Trailer
+  const trailerGeo = new THREE.BoxGeometry(2.5, 2.5, 6);
+  const trailer = new THREE.Mesh(trailerGeo, truckMat);
+  trailer.position.set(0, 1.25, -2);
+  trailer.castShadow = true;
+  truck.add(trailer);
+  
+  // Wheels
+  const wheelGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.3, 12);
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1A1A1A });
+  [-1.2, 1.2].forEach(px => {
+    [1.5, -0.5, -3.5].forEach(pz => {
+      const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+      wheel.position.set(px, 0.4, pz);
+      wheel.rotation.x = Math.PI / 2;
+      wheel.castShadow = true;
+      truck.add(wheel);
+    });
+  });
+  
+  truck.position.set(x, y, z);
+  scene.add(truck);
+}
+
+function createPriceSigns() {
+  // Special offer signs around store
+  const offers = [
+    { x: -20, z: 20, text: '🎉 ANGEBOT\nÄpfel 1,29€' },
+    { x: 20, z: 30, text: '🔥 NEU\nEiscreme 3,49€' },
+    { x: -15, z: 35, text: '⭐ WOCHE\nMilch 1,29€' },
+  ];
+  
+  offers.forEach(offer => {
+    const signGeo = new THREE.PlaneGeometry(1.5, 1);
+    const canvas = document.createElement('canvas');
+    canvas.width = 300; canvas.height = 200;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#E74C3C';
+    ctx.fillRect(0, 0, 300, 200);
+    ctx.fillStyle = '#FFF';
+    ctx.font = 'bold 36px Arial';
+    ctx.textAlign = 'center';
+    offer.text.split('\n').forEach((line, i) => {
+      ctx.fillText(line, 150, 60 + i * 60);
+    });
+    const texture = new THREE.CanvasTexture(canvas);
+    const signMat = new THREE.MeshStandardMaterial({ 
+      map: texture,
+      transparent: true,
+      emissive: 0xE74C3C,
+      emissiveIntensity: 0.2
+    });
+    const sign = new THREE.Mesh(signGeo, signMat);
+    sign.position.set(offer.x, 1.5, offer.z);
+    sign.rotation.y = Math.random() * 0.5 - 0.25;
+    scene.add(sign);
+  });
+}
+
+// ============ INPUT HANDLING ============
 
 function createSupermarketBuilding() {
   const buildingMat = new THREE.MeshStandardMaterial({ 
@@ -1521,12 +2219,16 @@ function onPointerLockChange() {
 
 function handleInteraction(object) {
   const data = object.userData;
-  if (data.type === 'door') {
-    showNotification('Tür - Drücke E zum Betreten', 'info');
-  } else if (data.type === 'cart') {
-    showNotification('Einkaufswagen - Drücke E zum Nehmen', 'info');
-  } else if (data.type === 'shelf') {
-    showNotification('Regal - Drücke E zum Öffnen', 'info');
+  
+  if (data.type === 'product' && data.onShelf) {
+    // Pick up product from shelf
+    pickUpProduct(data);
+  } else if (data.type === 'checkout') {
+    // Open checkout
+    openCheckout(data.registerId);
+  } else if (data.type === 'backroom') {
+    // Open backroom/delivery menu
+    openBackroom();
   }
 }
 
@@ -1613,6 +2315,173 @@ function updateMovement(delta) {
     lookYaw: GameState.camera.yaw,
     lookPitch: GameState.camera.pitch,
   });
+}
+
+// ============ SUPERMARKET GAME LOGIC ============
+function updateSupermarket(delta) {
+  const sm = GameState.supermarket;
+  
+  // Update time
+  sm.time += delta * sm.timeSpeed * 60; // Convert to minutes
+  
+  // Check open/close hours
+  const hour = Math.floor(sm.time / 60) % 24;
+  const wasOpen = sm.isOpen;
+  sm.isOpen = hour >= sm.openHour && hour < sm.closeHour;
+  
+  if (sm.isOpen && !wasOpen) {
+    showNotification('🏪 Supermarkt geöffnet!', 'info');
+  } else if (!sm.isOpen && wasOpen) {
+    showNotification('🔒 Supermarkt geschlossen', 'warning');
+  }
+  
+  // Update HUD
+  updateSupermarketHUD();
+}
+
+function updateSupermarketHUD() {
+  const sm = GameState.supermarket;
+  
+  // Money
+  const moneyEl = document.getElementById('hudMoney');
+  if (moneyEl) {
+    moneyEl.textContent = `€${(sm.money / 100).toFixed(2)}`;
+  }
+  
+  // Time
+  const timeEl = document.getElementById('hudTime');
+  if (timeEl) {
+    const hour = Math.floor(sm.time / 60) % 24;
+    const minute = Math.floor(sm.time % 60);
+    timeEl.textContent = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
+    timeEl.style.color = sm.isOpen ? '#2ecc71' : '#e74c3c';
+  }
+  
+  // Day
+  const dayEl = document.getElementById('hudDay');
+  if (dayEl) {
+    dayEl.textContent = sm.day;
+  }
+  
+  // Reputation stars
+  const repEl = document.getElementById('hudReputation');
+  if (repEl) {
+    const stars = Math.max(1, Math.ceil(sm.reputation / 20));
+    repEl.textContent = '★'.repeat(stars) + '☆'.repeat(5 - stars);
+  }
+  
+  // Cart count
+  const cartEl = document.getElementById('hudCart');
+  if (cartEl) {
+    cartEl.textContent = `${sm.cart.length}/${sm.maxCartItems}`;
+  }
+  
+  // Employees
+  const empEl = document.getElementById('hudEmployees');
+  if (empEl) {
+    empEl.textContent = `${sm.employees.length}/5`;
+  }
+}
+
+function handleInteraction(object) {
+  const data = object.userData;
+  
+  if (data.type === 'product' && data.onShelf) {
+    // Pick up product from shelf
+    pickUpProduct(data);
+  } else if (data.type === 'checkout') {
+    // Open checkout
+    openCheckout(data.registerId);
+  } else if (data.type === 'backroom') {
+    // Open backroom/delivery menu
+    openBackroom();
+  }
+}
+
+function pickUpProduct(productData) {
+  const sm = GameState.supermarket;
+  const product = ProductById[productData.id];
+  
+  if (!product) return;
+  
+  // Check if shelf has stock
+  const shelf = sm.shelves.find(s => s.id === productData.shelfId);
+  if (!shelf || shelf.quantity <= 0) {
+    showNotification('❌ Ausverkauft!', 'error');
+    return;
+  }
+  
+  // Check cart capacity
+  if (sm.cart.length >= sm.maxCartItems) {
+    showNotification('🛒 Warenkorb voll!', 'warning');
+    return;
+  }
+  
+  // Check weight limit
+  if (sm.currentWeight + product.weight > sm.maxInventoryWeight) {
+    showNotification('⚖️ Zu schwer!', 'warning');
+    return;
+  }
+  
+  // Take from shelf
+  shelf.quantity--;
+  sm.cart.push({
+    productId: product.id,
+    quantity: 1,
+    price: product.sellPrice
+  });
+  sm.currentWeight += product.weight;
+  
+  // Visual feedback - scale down product mesh
+  if (shelf.productMesh) {
+    shelf.productMesh.scale.setScalar(0.7);
+    setTimeout(() => {
+      if (shelf.productMesh) shelf.productMesh.scale.setScalar(1);
+    }, 200);
+  }
+  
+  showNotification(`🛒 ${product.name} (${(product.sellPrice / 100).toFixed(2)}€)`, 'success');
+  updateSupermarketHUD();
+}
+
+function openCheckout(registerId) {
+  const sm = GameState.supermarket;
+  
+  if (sm.cart.length === 0) {
+    showNotification('🛒 Warenkorb ist leer', 'info');
+    return;
+  }
+  
+  // Calculate total
+  let total = 0;
+  sm.cart.forEach(item => {
+    total += item.price * item.quantity;
+  });
+  
+  // Process payment
+  if (sm.money >= total) {
+    sm.money -= total;
+    sm.dailyRevenue += total;
+    sm.totalRevenue += total;
+    sm.dailyCustomers++;
+    
+    // Reputation gain
+    sm.reputation = Math.min(100, sm.reputation + 1);
+    
+    showNotification(`✅ Bezahlt: €${(total / 100).toFixed(2)}`, 'success');
+    
+    // Clear cart
+    sm.cart = [];
+    sm.currentWeight = 0;
+    
+    updateSupermarketHUD();
+  } else {
+    showNotification('💸 Nicht genug Geld!', 'error');
+  }
+}
+
+function openBackroom() {
+  showNotification('🚪 Lager - Bestellmenü (später)', 'info');
 }
 
 // ============ UI ============
@@ -1961,6 +2830,7 @@ function animate(time) {
   
   if (GameState.currentScreen === 'game' && !GameState.isPaused) {
     updateMovement(delta);
+    updateSupermarket(delta);
   }
   
   // Update character animation even in menus for preview
