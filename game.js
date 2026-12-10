@@ -3872,6 +3872,232 @@ function showNotification(message, type = 'info') {
   }, 3000);
 }
 
+// ============ CHEAT MENU (Testing) ============
+let cheatMenuOpen = false;
+
+function setupCheatMenu() {
+  // Create cheat menu overlay
+  const overlay = document.createElement('div');
+  overlay.id = 'cheatMenu';
+  overlay.style.cssText = `
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    background: linear-gradient(135deg, #1a1a2e 0%, #0f0f1a 100%);
+    border: 2px solid #e74c3c; border-radius: 12px; padding: 1.5rem;
+    max-width: 500px; width: 90%; max-height: 80vh; overflow-y: auto;
+    color: #e0e0e0; z-index: 200; display: none;
+    box-shadow: 0 0 40px rgba(231,76,60,0.3), inset 0 1px 0 rgba(255,255,255,0.05);
+    font-family: 'Segoe UI', monospace;
+  `;
+  
+  overlay.innerHTML = `
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid #e74c3c; padding-bottom: 0.5rem;">
+      <h2 style="color: #e74c3c; margin: 0;">🔧 CHEAT MENU (F1 zum Schließen)</h2>
+      <span style="color: #888; font-size: 0.75rem;">Nur zum Testen!</span>
+    </div>
+    
+    <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; margin-bottom: 1rem;">
+      <button class="cheat-btn" data-action="money10k">💰 +10.000€</button>
+      <button class="cheat-btn" data-action="money100k">💰 +100.000€</button>
+      <button class="cheat-btn" data-action="fillShelves">📦 Alle Regale füllen</button>
+      <button class="cheat-btn" data-action="maxRep">⭐ Max Ruf (100)</button>
+      <button class="cheat-btn" data-action="unlockAll">🔓 Alle Upgrades</button>
+      <button class="cheat-btn" data-action="hireAll">👥 Alle Mitarbeiter</button>
+      <button class="cheat-btn" data-action="setTimeDay">☀️ Zeit: 10:00</button>
+      <button class="cheat-btn" data-action="setTimeNight">🌙 Zeit: 21:00</button>
+      <button class="cheat-btn" data-action="skipDay">⏭️ Tag überspringen</button>
+      <button class="cheat-btn" data-action="freeShopping">🛒 Kostenlos einkaufen</button>
+      <button class="cheat-btn" data-action="maxSkills">📚 Max Skills (Mitarbeiter)</button>
+      <button class="cheat-btn" data-action="spawnCustomers">👥 Kunden spawnen</button>
+    </div>
+    
+    <div style="border-top: 1px solid #2a2a4a; padding-top: 1rem;">
+      <h3 style="color: #f39c12; margin-bottom: 0.5rem;">🎮 Player Cheats</h3>
+      <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem;">
+        <button class="cheat-btn" data-action="godMode">🛡️ Godmode (Toggle)</button>
+        <button class="cheat-btn" data-action="speedBoost">⚡ Speed x3</button>
+        <button class="cheat-btn" data-action="noClip">👻 NoClip (Toggle)</button>
+        <button class="cheat-btn" data-action="resetPos">🔄 Position zurücksetzen</button>
+      </div>
+    </div>
+    
+    <div style="margin-top: 1rem; padding: 0.75rem; background: rgba(231,76,60,0.1); border: 1px solid #e74c3c; border-radius: 6px; font-size: 0.75rem; color: #aaa;">
+      Tipp: Drücke <strong>F1</strong> zum Öffnen/Schließen | <strong>F2</strong> = +1.000€ | <strong>F3</strong> = Regale füllen
+    </div>
+  `;
+  
+  document.body.appendChild(overlay);
+  
+  // Style cheat buttons
+  const style = document.createElement('style');
+  style.textContent = `
+    .cheat-btn {
+      background: linear-gradient(135deg, #2a2a4a, #1a1a2e);
+      border: 1px solid #3a3a5a;
+      color: #e0e0e0;
+      padding: 0.6rem 0.75rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.75rem;
+      transition: all 0.15s;
+      text-align: center;
+    }
+    .cheat-btn:hover {
+      border-color: #e74c3c;
+      background: linear-gradient(135deg, #3a2a2a, #2a1a1a);
+      transform: translateY(-1px);
+    }
+    .cheat-btn:active { transform: translateY(0); }
+  `;
+  document.head.appendChild(style);
+  
+  // Event listeners
+  overlay.querySelectorAll('.cheat-btn').forEach(btn => {
+    btn.addEventListener('click', () => executeCheat(btn.dataset.action));
+  });
+  
+  // Keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'F1') {
+      e.preventDefault();
+      toggleCheatMenu();
+    }
+    if (e.code === 'F2') {
+      e.preventDefault();
+      executeCheat('money1k');
+    }
+    if (e.code === 'F3') {
+      e.preventDefault();
+      executeCheat('fillShelves');
+    }
+  });
+}
+
+function toggleCheatMenu() {
+  cheatMenuOpen = !cheatMenuOpen;
+  const overlay = document.getElementById('cheatMenu');
+  if (overlay) {
+    overlay.style.display = cheatMenuOpen ? 'block' : 'none';
+    if (cheatMenuOpen) {
+      showNotification('🔧 Cheat Menu geöffnet (F1 zum Schließen)', 'warning');
+    }
+  }
+}
+
+function executeCheat(action) {
+  const sm = GameState.supermarket;
+  
+  switch(action) {
+    case 'money1k':
+      sm.money += 100000; // 1000€ in cents
+      showNotification('💰 +1.000€', 'success');
+      break;
+    case 'money10k':
+      sm.money += 1000000;
+      showNotification('💰 +10.000€', 'success');
+      break;
+    case 'money100k':
+      sm.money += 10000000;
+      showNotification('💰 +100.000€', 'success');
+      break;
+    case 'fillShelves':
+      sm.shelves.forEach(shelf => {
+        shelf.quantity = shelf.maxQuantity;
+        if (shelf.productMesh) shelf.productMesh.scale.setScalar(1);
+      });
+      showNotification('📦 Alle Regale gefüllt!', 'success');
+      break;
+    case 'maxRep':
+      sm.reputation = 100;
+      showNotification('⭐ Ruf: 100/100', 'success');
+      break;
+    case 'unlockAll':
+      if (!sm.upgrades) sm.upgrades = [];
+      Upgrades.forEach(u => {
+        if (!sm.upgrades.includes(u.id)) sm.upgrades.push(u.id);
+      });
+      showNotification('🔓 Alle Upgrades freigeschaltet!', 'success');
+      break;
+    case 'hireAll':
+      const roles = ['cashier', 'stocker', 'cleaner', 'manager', 'security'];
+      const names = ['Test-Kassierer', 'Test-Auffüller', 'Test-Reinigung', 'Test-Leiter', 'Test-Security'];
+      roles.forEach((roleId, i) => {
+        if (sm.employees.length < 5 && !sm.employees.some(e => e.role === roleId)) {
+          const role = EmployeeRoles.find(r => r.id === roleId);
+          sm.employees.push({
+            name: names[i],
+            role: roleId,
+            skill: 1.0,
+            mood: 100,
+            salary: role.baseSalary,
+            hours: 40,
+            efficiency: 1.0,
+            fatigue: 0
+          });
+        }
+      });
+      showNotification('👥 Alle 5 Mitarbeiter eingestellt!', 'success');
+      break;
+    case 'setTimeDay':
+      sm.time = 10 * 60;
+      showNotification('☀️ Zeit: 10:00', 'info');
+      break;
+    case 'setTimeNight':
+      sm.time = 21 * 60;
+      showNotification('🌙 Zeit: 21:00', 'info');
+      break;
+    case 'skipDay':
+      sm.day++;
+      sm.time = 8 * 60;
+      sm.dailyCustomers = 0;
+      sm.dailyRevenue = 0;
+      generateDailyCustomers();
+      showNotification('⏭️ Neuer Tag: Tag ' + sm.day, 'info');
+      break;
+    case 'freeShopping':
+      sm.money += 999999999;
+      showNotification('🛒 Unbegrenzt Geld!', 'success');
+      break;
+    case 'maxSkills':
+      sm.employees.forEach(e => {
+        e.skill = 1.0;
+        e.mood = 100;
+        e.efficiency = 1.0;
+        e.fatigue = 0;
+      });
+      showNotification('📚 Alle Skills auf Maximum!', 'success');
+      break;
+    case 'spawnCustomers':
+      for (let i = 0; i < 10; i++) simulateCustomerPurchase();
+      showNotification('👥 10 Kunden simuliert!', 'success');
+      break;
+    case 'godMode':
+      showNotification('🛡️ Godmode: Nicht implementiert (kein Schaden)', 'info');
+      break;
+    case 'speedBoost':
+      showNotification('⚡ Speed x3: Nicht implementiert', 'info');
+      break;
+    case 'noClip':
+      showNotification('👻 NoClip: Nicht implementiert', 'info');
+      break;
+    case 'resetPos':
+      if (character) {
+        character.group.position.set(0, character.options.height * 0.5, -20);
+        GameState.camera.yaw = 0;
+        GameState.camera.pitch = 0;
+      }
+      showNotification('🔄 Position zurückgesetzt', 'info');
+      break;
+  }
+  
+  updateSupermarketHUD();
+  
+  // Close menu after cheat (optional)
+  // toggleCheatMenu();
+}
+
+// Initialize cheat menu
+setupCheatMenu();
+
 // ============ ANIMATION LOOP ============
 let lastTime = 0;
 let fpsCounter = 0;
