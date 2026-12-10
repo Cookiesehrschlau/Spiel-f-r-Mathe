@@ -3,170 +3,410 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Supermarkt Simulator - Mathe Edition</title>
+  <title>Supermarkt Simulator</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: 'Segoe UI', sans-serif; overflow: hidden; background: #1a1a2e; }
+    body { font-family: 'Segoe UI', sans-serif; overflow: hidden; background: #0a0a0a; }
     #app { width: 100vw; height: 100vh; position: relative; }
-    canvas { display: block; }
+    canvas { display: block; cursor: none; }
     
     .overlay {
       position: absolute; top: 0; left: 0; width: 100%; height: 100%;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      background: linear-gradient(135deg, #0f0f23 0%, #1a1a3e 50%, #2d1b4e 100%);
-      z-index: 10; transition: opacity 0.3s, visibility 0.3s;
+      background: rgba(10, 10, 15, 0.98); z-index: 10;
+      transition: opacity 0.3s, visibility 0.3s;
     }
     .overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
     
     .panel {
-      background: rgba(20, 20, 40, 0.95); border: 2px solid #ff6b35;
-      border-radius: 16px; padding: 2rem; max-width: 500px; width: 90%;
-      box-shadow: 0 0 30px rgba(255, 107, 53, 0.3), inset 0 0 30px rgba(255, 107, 53, 0.1);
-      text-align: center; color: #fff;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      border: 1px solid #2a2a4a; border-radius: 12px; padding: 2rem;
+      max-width: 600px; width: 90%; max-height: 90vh; overflow-y: auto;
+      box-shadow: 0 0 40px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05);
+      color: #e0e0e0;
     }
-    h1 { font-size: 2.5rem; margin-bottom: 0.5rem; background: linear-gradient(135deg, #ff6b35, #ffd700); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    .subtitle { color: #aaa; margin-bottom: 2rem; font-size: 1.1rem; }
+    .panel h1 { font-size: 2rem; margin-bottom: 0.5rem; background: linear-gradient(135deg, #4ecdc4, #44a08d); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .panel .subtitle { color: #888; margin-bottom: 2rem; }
     
     .btn {
-      display: inline-block; width: 100%; padding: 1rem 1.5rem; margin: 0.75rem 0;
-      font-size: 1.1rem; font-weight: 600; color: #1a1a2e; background: linear-gradient(135deg, #ff6b35, #ff9f1c);
-      border: none; border-radius: 10px; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;
-      text-decoration: none;
+      display: inline-block; width: 100%; padding: 0.875rem 1.5rem; margin: 0.5rem 0;
+      font-size: 1rem; font-weight: 600; color: #1a1a2e; background: linear-gradient(135deg, #4ecdc4, #44a08d);
+      border: none; border-radius: 8px; cursor: pointer; transition: all 0.2s;
+      text-decoration: none; text-align: center;
     }
-    .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(255, 107, 53, 0.5); }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(78, 205, 196, 0.4); }
     .btn:active { transform: translateY(0); }
-    .btn.secondary { background: linear-gradient(135deg, #3a3a5a, #2a2a4a); color: #fff; border: 1px solid #ff6b35; }
-    .btn.secondary:hover { box-shadow: 0 8px 25px rgba(255, 107, 53, 0.3); }
-    .btn.small { padding: 0.5rem 1rem; font-size: 0.9rem; }
+    .btn.secondary { background: linear-gradient(135deg, #2a2a4a, #1a1a2e); color: #4ecdc4; border: 1px solid #4ecdc4; }
+    .btn.secondary:hover { box-shadow: 0 6px 20px rgba(78, 205, 196, 0.2); }
+    .btn.danger { background: linear-gradient(135deg, #e74c3c, #c0392b); color: white; }
+    .btn.small { padding: 0.5rem 1rem; font-size: 0.875rem; }
     
-    .character-preview { margin: 1.5rem 0; height: 200px; position: relative; }
-    
-    .customization-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin: 1rem 0; }
-    .custom-option {
-      background: rgba(255,255,255,0.05); border: 2px solid transparent; border-radius: 10px;
-      padding: 1rem; cursor: pointer; transition: all 0.2s;
+    .form-group { margin: 1rem 0; text-align: left; }
+    .form-group label { display: block; margin-bottom: 0.5rem; color: #aaa; font-size: 0.875rem; }
+    .form-group input, .form-group select {
+      width: 100%; padding: 0.75rem; background: #1a1a2e; border: 1px solid #3a3a5a;
+      border-radius: 6px; color: #e0e0e0; font-size: 1rem;
     }
-    .custom-option:hover { border-color: #ff6b35; background: rgba(255,107,53,0.1); }
-    .custom-option.selected { border-color: #ffd700; background: rgba(255,215,0,0.15); }
-    .custom-option img { width: 60px; height: 60px; object-fit: contain; margin-bottom: 0.5rem; }
-    .custom-option span { font-size: 0.85rem; color: #ccc; }
-    
-    .stats-bar { display: flex; justify-content: space-around; margin: 1rem 0; padding: 1rem; background: rgba(0,0,0,0.3); border-radius: 10px; }
-    .stat { text-align: center; }
-    .stat-value { font-size: 1.5rem; font-weight: bold; color: #ffd700; }
-    .stat-label { font-size: 0.75rem; color: #888; text-transform: uppercase; }
-    
-    .math-problem {
-      background: rgba(255,107,53,0.2); border: 2px solid #ff6b35; border-radius: 10px;
-      padding: 1.5rem; margin: 1rem 0; font-size: 1.5rem; color: #fff;
+    .form-group input:focus, .form-group select:focus { outline: none; border-color: #4ecdc4; }
+    .keybind-btn {
+      background: #2a2a4a; border: 1px solid #3a3a5a; color: #e0e0e0;
+      padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; min-width: 120px;
+      transition: all 0.2s; font-family: monospace;
     }
-    .math-problem .number { color: #ffd700; font-weight: bold; }
-    .answer-input {
-      width: 100%; padding: 1rem; font-size: 1.5rem; text-align: center;
-      background: rgba(0,0,0,0.5); border: 2px solid #3a3a5a; border-radius: 10px; color: #fff;
-      outline: none; transition: border-color 0.2s;
+    .keybind-btn:hover { border-color: #4ecdc4; }
+    .keybind-btn.listening { border-color: #e74c3c; background: rgba(231, 76, 60, 0.2); animation: pulse 0.5s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+    
+    .settings-section { margin: 1.5rem 0; padding: 1rem; background: rgba(0,0,0,0.2); border-radius: 8px; border: 1px solid #2a2a4a; }
+    .settings-section h3 { color: #4ecdc4; margin-bottom: 1rem; font-size: 1.1rem; }
+    
+    .slider { width: 100%; accent-color: #4ecdc4; }
+    
+    .save-slot {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 1rem; background: #1a1a2e; border: 1px solid #3a3a5a; border-radius: 8px; margin: 0.5rem 0;
     }
-    .answer-input:focus { border-color: #ff6b35; }
-    .answer-input.correct { border-color: #4ade80; background: rgba(74, 222, 128, 0.1); }
-    .answer-input.wrong { border-color: #f87171; background: rgba(248, 113, 113, 0.1); }
+    .save-slot.empty { opacity: 0.6; }
+    .save-slot-info { display: flex; flex-direction: column; gap: 0.25rem; }
+    .save-slot-name { font-weight: 600; color: #4ecdc4; }
+    .save-slot-meta { font-size: 0.75rem; color: #888; }
+    .save-slot-actions { display: flex; gap: 0.5rem; }
     
-    .game-hud { position: absolute; top: 1rem; left: 1rem; right: 1rem; display: flex; justify-content: space-between; z-index: 5; pointer-events: none; }
-    .hud-panel { background: rgba(20,20,40,0.9); border: 1px solid #ff6b35; border-radius: 10px; padding: 0.75rem 1.5rem; pointer-events: auto; }
-    .hud-panel h3 { font-size: 0.9rem; color: #ffd700; margin-bottom: 0.25rem; }
-    .hud-panel p { font-size: 1.25rem; font-weight: bold; color: #fff; }
+    /* HUD */
+    .hud { position: absolute; z-index: 5; pointer-events: none; }
+    .hud-top { top: 1rem; left: 1rem; right: 1rem; display: flex; justify-content: space-between; }
+    .hud-bottom { bottom: 1rem; left: 1rem; right: 1rem; display: flex; justify-content: space-between; align-items: flex-end; }
+    .hud-panel { background: rgba(15, 15, 25, 0.9); border: 1px solid #2a2a4a; border-radius: 8px; padding: 0.75rem 1.25rem; pointer-events: auto; backdrop-filter: blur(10px); }
+    .hud-panel.mini { padding: 0.5rem 1rem; }
+    .hud-label { font-size: 0.7rem; color: #888; text-transform: uppercase; letter-spacing: 0.5px; }
+    .hud-value { font-size: 1.25rem; font-weight: 700; color: #4ecdc4; font-family: monospace; }
+    .hud-value.money { color: #2ecc71; }
+    .hud-value.warning { color: #e74c3c; }
     
-    .customer-bubble {
-      position: absolute; background: #fff; border-radius: 20px; padding: 1rem 1.5rem;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.3); max-width: 250px; pointer-events: none;
-      animation: popIn 0.3s ease-out;
-    }
-    .customer-bubble::after { content: ''; position: absolute; bottom: -10px; left: 20px; width: 0; height: 0; border-left: 10px solid transparent; border-right: 10px solid transparent; border-top: 10px solid #fff; }
-    @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    .crosshair { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 5; }
+    .crosshair::before, .crosshair::after { content: ''; position: absolute; background: #fff; opacity: 0.8; }
+    .crosshair::before { width: 2px; height: 20px; left: -12px; top: -10px; }
+    .crosshair::after { width: 20px; height: 2px; top: -1px; left: -10px; }
     
-    .shelf { position: absolute; background: linear-gradient(135deg, #8b4513, #a0522d); border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.4); }
-    .product { position: absolute; width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; cursor: pointer; transition: transform 0.2s; }
-    .product:hover { transform: scale(1.1); }
+    .hotbar { position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%); display: flex; gap: 0.5rem; z-index: 5; pointer-events: auto; }
+    .hotbar-slot { width: 60px; height: 60px; background: rgba(15, 15, 25, 0.9); border: 2px solid #2a2a4a; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; }
+    .hotbar-slot:hover, .hotbar-slot.active { border-color: #4ecdc4; box-shadow: 0 0 15px rgba(78, 205, 196, 0.3); }
+    .hotbar-slot img { width: 32px; height: 32px; object-fit: contain; }
+    .hotbar-slot .count { position: absolute; bottom: 2px; right: 4px; font-size: 0.7rem; color: #fff; background: rgba(0,0,0,0.7); padding: 0.1rem 0.3rem; border-radius: 3px; }
+    .hotbar-slot .key { position: absolute; top: 2px; left: 4px; font-size: 0.65rem; color: #888; }
     
-    .notification { position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%); background: rgba(20,20,40,0.95); border: 2px solid #4ade80; color: #4ade80; padding: 1rem 2rem; border-radius: 10px; font-weight: 600; z-index: 100; animation: slideUp 0.3s ease-out; }
-    .notification.error { border-color: #f87171; color: #f87171; }
-    @keyframes slideUp { from { transform: translateX(-50%) translateY(100px); opacity: 0; } to { transform: translateX(-50%) translateY(0); opacity: 1; } }
+    .interaction-prompt { position: absolute; bottom: 100px; left: 50%; transform: translateX(-50%); background: rgba(15, 15, 25, 0.95); border: 1px solid #4ecdc4; border-radius: 8px; padding: 0.75rem 1.5rem; color: #4ecdc4; font-weight: 600; pointer-events: none; animation: fadeIn 0.2s; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateX(-50%) translateY(10px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
     
-    .loading-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #0f0f23; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; color: #fff; }
-    .loading-bar { width: 300px; height: 6px; background: #3a3a5a; border-radius: 3px; margin-top: 1rem; overflow: hidden; }
-    .loading-progress { height: 100%; background: linear-gradient(90deg, #ff6b35, #ffd700); width: 0%; transition: width 0.3s; }
+    .notification { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); background: rgba(15, 15, 25, 0.95); border: 1px solid #2ecc71; color: #2ecc71; padding: 0.75rem 1.5rem; border-radius: 8px; font-weight: 600; z-index: 100; animation: slideUp 0.3s ease-out; }
+    .notification.warning { border-color: #f39c12; color: #f39c12; }
+    .notification.error { border-color: #e74c3c; color: #e74c3c; }
+    .notification.info { border-color: #3498db; color: #3498db; }
+    @keyframes slideUp { from { transform: translateX(-50%) translateY(50px); opacity: 0; } to { transform: translateX(-50%) translateY(0); opacity: 1; } }
+    
+    .loading-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #0a0a0a; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; color: #e0e0e0; }
+    .loading-bar { width: 400px; height: 4px; background: #1a1a2e; border-radius: 2px; margin-top: 1.5rem; overflow: hidden; }
+    .loading-progress { height: 100%; background: linear-gradient(90deg, #4ecdc4, #44a08d); width: 0%; transition: width 0.2s; }
+    .loading-tip { margin-top: 1rem; color: #666; font-size: 0.875rem; }
+    
+    /* Pause menu */
+    .pause-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); backdrop-filter: blur(5px); z-index: 50; display: flex; align-items: center; justify-content: center; }
+    .pause-overlay.hidden { display: none; }
+    .pause-menu { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); border: 1px solid #2a2a4a; border-radius: 12px; padding: 2rem; min-width: 400px; }
+    .pause-menu h2 { color: #4ecdc4; margin-bottom: 1.5rem; }
+    .pause-menu .btn { margin: 0.5rem 0; }
+    
+    /* Inventory */
+    .inventory-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.5rem; margin: 1rem 0; }
+    .inv-slot { aspect-ratio: 1; background: #1a1a2e; border: 1px solid #3a3a5a; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; position: relative; transition: all 0.2s; }
+    .inv-slot:hover { border-color: #4ecdc4; }
+    .inv-slot img { width: 40px; height: 40px; }
+    .inv-slot .count { position: absolute; bottom: 2px; right: 4px; font-size: 0.7rem; background: rgba(0,0,0,0.8); padding: 0.1rem 0.3rem; border-radius: 3px; }
+    
+    /* Shop/Catalog */
+    .catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.75rem; max-height: 400px; overflow-y: auto; }
+    .catalog-item { background: #1a1a2e; border: 1px solid #3a3a5a; border-radius: 8px; padding: 1rem; text-align: center; cursor: pointer; transition: all 0.2s; }
+    .catalog-item:hover { border-color: #4ecdc4; transform: translateY(-2px); }
+    .catalog-item img { width: 64px; height: 64px; margin-bottom: 0.5rem; }
+    .catalog-item .name { font-weight: 600; color: #e0e0e0; font-size: 0.875rem; }
+    .catalog-item .price { color: #2ecc71; font-weight: 700; font-family: monospace; }
+    .catalog-item .stock { font-size: 0.75rem; color: #888; }
+    
+    /* Employee management */
+    .employee-card { background: #1a1a2e; border: 1px solid #3a3a5a; border-radius: 8px; padding: 1rem; margin: 0.5rem 0; display: flex; justify-content: space-between; align-items: center; }
+    .employee-info { display: flex; flex-direction: column; gap: 0.25rem; }
+    .employee-name { font-weight: 600; color: #4ecdc4; }
+    .employee-role { font-size: 0.875rem; color: #aaa; }
+    .employee-stats { display: flex; gap: 1rem; font-size: 0.75rem; color: #888; }
+    .employee-stats span { display: flex; align-items: center; gap: 0.25rem; }
+    
+    /* Upgrade tree */
+    .upgrade-tree { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+    .upgrade-node { background: #1a1a2e; border: 1px solid #3a3a5a; border-radius: 8px; padding: 1rem; text-align: center; position: relative; }
+    .upgrade-node.unlocked { border-color: #2ecc71; background: rgba(46, 204, 113, 0.1); }
+    .upgrade-node.locked { opacity: 0.5; }
+    .upgrade-node.available { border-color: #4ecdc4; }
+    .upgrade-icon { font-size: 2rem; margin-bottom: 0.5rem; }
+    .upgrade-name { font-weight: 600; color: #e0e0e0; margin-bottom: 0.25rem; }
+    .upgrade-desc { font-size: 0.75rem; color: #888; margin-bottom: 0.5rem; }
+    .upgrade-cost { color: #f39c12; font-weight: 700; font-family: monospace; }
+    
+    /* Mobile controls hint */
+    .mobile-controls { display: none; position: fixed; bottom: 1rem; left: 1rem; right: 1rem; z-index: 5; }
+    @media (max-width: 768px) { .mobile-controls { display: flex; } }
+    
+    .joystick-area { flex: 1; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 1rem; }
+    .joystick-base { width: 120px; height: 120px; border: 2px solid rgba(78,205,196,0.3); border-radius: 50%; background: rgba(15,15,25,0.5); position: relative; touch-action: none; }
+    .joystick-stick { width: 50px; height: 50px; background: rgba(78,205,196,0.6); border-radius: 50%; position: absolute; top: 35px; left: 35px; transition: transform 0.05s; }
+    
+    .action-buttons { display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem; padding: 1rem; }
+    .action-btn { width: 60px; height: 60px; border-radius: 50%; background: rgba(15,15,25,0.8); border: 2px solid #4ecdc4; color: #4ecdc4; font-size: 1.5rem; display: flex; align-items: center; justify-content: center; touch-action: none; }
   </style>
 </head>
 <body>
   <div id="loading" class="loading-screen">
     <h1>Supermarkt Simulator</h1>
-    <p>Lade Assets...</p>
+    <p>Lade Supermarkt...</p>
     <div class="loading-bar"><div class="loading-progress" id="loadProgress"></div></div>
+    <p class="loading-tip" id="loadTip">Tipp: Drücke ESC für Menü</p>
   </div>
 
-  <div id="app">
-    <div id="menuOverlay" class="overlay">
-      <div class="panel">
-        <h1>Supermarkt Simulator</h1>
-        <p class="subtitle">Mathe Edition - Lerne beim Einkaufen</p>
-        <div class="character-preview" id="menuCharPreview"></div>
-        <button class="btn" id="btnPlay">🛒 Spiel starten</button>
-        <button class="btn secondary" id="btnCustomize">✨ Charakter anpassen</button>
-        <button class="btn secondary" id="btnStats">📊 Statistiken</button>
+  <div id="app"></div>
+
+  <!-- HUD -->
+  <div class="hud hud-top">
+    <div class="hud-panel">
+      <div class="hud-label">Tageszeit</div>
+      <div class="hud-value" id="hudTime">08:00</div>
+    </div>
+    <div class="hud-panel">
+      <div class="hud-label">Tag</div>
+      <div class="hud-value" id="hudDay">1</div>
+    </div>
+    <div class="hud-panel">
+      <div class="hud-label">Ruf</div>
+      <div class="hud-value" id="hudReputation">★★★☆☆</div>
+    </div>
+  </div>
+
+  <div class="crosshair" id="crosshair"></div>
+
+  <div class="hud hud-bottom">
+    <div class="hud-panel mini">
+      <div class="hud-label">Geld</div>
+      <div class="hud-value money" id="hudMoney">€5.000,00</div>
+    </div>
+    <div class="hotbar" id="hotbar"></div>
+    <div class="hud-panel mini">
+      <div class="hud-label">Mitarbeiter</div>
+      <div class="hud-value" id="hudEmployees">0/5</div>
+    </div>
+  </div>
+
+  <div class="interaction-prompt hidden" id="interactionPrompt"></div>
+  <div id="notificationArea"></div>
+
+  <!-- Mobile Controls -->
+  <div class="mobile-controls" id="mobileControls">
+    <div class="joystick-area">
+      <div class="joystick-base" id="joystickBase">
+        <div class="joystick-stick" id="joystickStick"></div>
       </div>
     </div>
+    <div class="action-buttons">
+      <button class="action-btn" id="mobileInteract" ontouchstart="mobileInteractStart()" ontouchend="mobileInteractEnd()">E</button>
+      <button class="action-btn" id="mobileJump" ontouchstart="mobileJumpStart()">␣</button>
+    </div>
+  </div>
 
-    <div id="customizeOverlay" class="overlay hidden">
-      <div class="panel" style="max-width: 700px; max-height: 90vh; overflow-y: auto;">
-        <h1>Charakter anpassen</h1>
-        <div class="character-preview" id="customizeCharPreview"></div>
-        <div class="stats-bar">
-          <div class="stat"><div class="stat-value" id="statSpeed">5</div><div class="stat-label">Geschwindigkeit</div></div>
-          <div class="stat"><div class="stat-value" id="statMath">5</div><div class="stat-label">Mathe Bonus</div></div>
-          <div class="stat"><div class="stat-value" id="statLuck">5</div><div class="stat-label">Glück</div></div>
+  <!-- Main Menu -->
+  <div id="mainMenu" class="overlay">
+    <div class="panel" style="text-align: center; max-width: 500px;">
+      <h1>Supermarkt Simulator</h1>
+      <p class="subtitle">Baue dein Supermarkt-Imperium auf</p>
+      <button class="btn" id="btnNewGame">🆕 Neues Spiel</button>
+      <button class="btn secondary" id="btnLoadGame">📂 Spiel laden</button>
+      <button class="btn secondary" id="btnSettingsMain">⚙️ Einstellungen</button>
+      <button class="btn danger" id="btnQuit">❌ Beenden</button>
+    </div>
+  </div>
+
+  <!-- Load Game -->
+  <div id="loadMenu" class="overlay hidden">
+    <div class="panel">
+      <h1>📂 Spielstand laden</h1>
+      <div id="loadSlots"></div>
+      <button class="btn secondary" id="btnBackFromLoad">← Zurück</button>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div id="settingsMenu" class="overlay hidden">
+    <div class="panel" style="max-width: 700px;">
+      <h1>⚙️ Einstellungen</h1>
+      
+      <div class="settings-section">
+        <h3>🎮 Steuerung</h3>
+        <div id="keybindsList"></div>
+      </div>
+      
+      <div class="settings-section">
+        <h3>🖥️ Grafik</h3>
+        <div class="form-group">
+          <label>Render-Skalierung: <span id="renderScaleValue">100%</span></label>
+          <input type="range" class="slider" id="renderScale" min="50" max="150" value="100">
         </div>
-        
-        <h3 style="color: #ff6b35; margin: 1rem 0 0.5rem;">Körper</h3>
-        <div class="customization-grid" id="bodyOptions"></div>
-        
-        <h3 style="color: #ff6b35; margin: 1rem 0 0.5rem;">Kopf</h3>
-        <div class="customization-grid" id="headOptions"></div>
-        
-        <h3 style="color: #ff6b35; margin: 1rem 0 0.5rem;">Outfit</h3>
-        <div class="customization-grid" id="outfitOptions"></div>
-        
-        <h3 style="color: #ff6b35; margin: 1rem 0 0.5rem;">Accessoires</h3>
-        <div class="customization-grid" id="accessoryOptions"></div>
-        
-        <button class="btn" id="btnSaveChar">💾 Speichern & Zurück</button>
+        <div class="form-group">
+          <label>Schatten-Qualität:</label>
+          <select id="shadowQuality">
+            <option value="low">Niedrig</option>
+            <option value="medium" selected>Mittel</option>
+            <option value="high">Hoch</option>
+            <option value="ultra">Ultra</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>FOV: <span id="fovValue">75°</span></label>
+          <input type="range" class="slider" id="fov" min="60" max="110" value="75">
+        </div>
+      </div>
+      
+      <div class="settings-section">
+        <h3>🔊 Audio</h3>
+        <div class="form-group">
+          <label>Master-Lautstärke: <span id="masterVolValue">80%</span></label>
+          <input type="range" class="slider" id="masterVol" min="0" max="100" value="80">
+        </div>
+        <div class="form-group">
+          <label>SFX-Lautstärke: <span id="sfxVolValue">70%</span></label>
+          <input type="range" class="slider" id="sfxVol" min="0" max="100" value="70">
+        </div>
+        <div class="form-group">
+          <label>Musik-Lautstärke: <span id="musicVolValue">50%</span></label>
+          <input type="range" class="slider" id="musicVol" min="0" max="100" value="50">
+        </div>
+      </div>
+      
+      <div class="settings-section">
+        <h3>🎮 Spiel</h3>
+        <div class="form-group">
+          <label><input type="checkbox" id="autoSave" checked> Auto-Speichern (alle 2 Min)</label>
+        </div>
+        <div class="form-group">
+          <label><input type="checkbox" id="showFPS" checked> FPS anzeigen</label>
+        </div>
+        <div class="form-group">
+          <label><input type="checkbox" id="invertMouse"> Maus Y-invertieren</label>
+        </div>
+      </div>
+      
+      <button class="btn secondary" id="btnBackFromSettings">← Zurück</button>
+    </div>
+  </div>
+
+  <!-- Pause Menu -->
+  <div id="pauseMenu" class="pause-overlay hidden">
+    <div class="pause-menu">
+      <h2>⏸️ Pausiert</h2>
+      <button class="btn" id="btnResume">▶️ Fortsetzen</button>
+      <button class="btn secondary" id="btnSavePause">💾 Spiel speichern</button>
+      <button class="btn secondary" id="btnSettingsPause">⚙️ Einstellungen</button>
+      <button class="btn secondary" id="btnMainMenu">🏠 Hauptmenü</button>
+    </div>
+  </div>
+
+  <!-- Save Menu -->
+  <div id="saveMenu" class="overlay hidden">
+    <div class="panel">
+      <h1>💾 Spiel speichern</h1>
+      <div class="form-group">
+        <label>Speichername</label>
+        <input type="text" id="saveNameInput" placeholder="Mein Supermarkt" maxlength="30">
+      </div>
+      <div id="saveSlots"></div>
+      <button class="btn secondary" id="btnBackFromSave">← Abbrechen</button>
+    </div>
+  </div>
+
+  <!-- In-Game Menus (Inventory, Shop, Employees, Upgrades) -->
+  <div id="inventoryMenu" class="overlay hidden">
+    <div class="panel" style="max-width: 800px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h1>🎒 Inventar & Lager</h1>
+        <button class="btn secondary small" id="btnCloseInventory">✕ Schließen</button>
+      </div>
+      <div style="display: flex; gap: 1rem; margin-bottom: 1rem;">
+        <button class="btn secondary small" id="tabInventory" data-tab="inventory">👤 Inventar</button>
+        <button class="btn small" id="tabStorage" data-tab="storage">📦 Lager</button>
+      </div>
+      <div class="inventory-grid" id="inventoryGrid"></div>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #2a2a4a;">
+        <div>Gewicht: <span id="invWeight">0</span>/<span id="invMaxWeight">50</span> kg</div>
+        <div>Wert: <span class="hud-value money" id="invValue">€0,00</span></div>
       </div>
     </div>
+  </div>
 
-    <div id="statsOverlay" class="overlay hidden">
-      <div class="panel">
-        <h1>📊 Statistiken</h1>
-        <div id="statsContent" style="text-align: left; color: #ccc; line-height: 2;"></div>
-        <button class="btn secondary" id="btnBackFromStats">Zurück</button>
+  <div id="catalogMenu" class="overlay hidden">
+    <div class="panel" style="max-width: 900px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h1>🛒 Großhandel</h1>
+        <div style="display: flex; gap: 1rem; align-items: center;">
+          <div class="hud-panel mini"><div class="hud-label">Budget</div><div class="hud-value money" id="catalogMoney">€5.000,00</div></div>
+          <button class="btn secondary small" id="btnCloseCatalog">✕ Schließen</button>
+        </div>
       </div>
-    </div>
-
-    <div id="gameHud" class="game-hud hidden">
-      <div class="hud-panel"><h3>💰 Geld</h3><p id="hudMoney">€50.00</p></div>
-      <div class="hud-panel"><h3>🧮 Level</h3><p id="hudLevel">1</p></div>
-      <div class="hud-panel"><h3>⭐ XP</h3><p id="hudXP">0/100</p></div>
-      <div class="hud-panel"><h3>🛒 Warenkorb</h3><p id="hudCart">0/5</p></div>
-    </div>
-
-    <div id="mathOverlay" class="overlay hidden" style="justify-content: flex-end; padding-bottom: 20vh;">
-      <div class="panel" style="max-width: 400px; width: 90%; margin-bottom: 2rem;">
-        <h2 style="color: #ff6b35; margin-bottom: 1rem;">Kassen-Mathe</h2>
-        <div class="math-problem" id="mathProblem">2 + 3 = ?</div>
-        <input type="number" class="answer-input" id="answerInput" placeholder="Antwort eingeben" autocomplete="off">
-        <button class="btn" id="btnSubmitAnswer">Bestätigen</button>
-        <p id="mathFeedback" style="margin-top: 1rem; min-height: 1.5rem;"></p>
+      <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
+        <button class="btn secondary small catalog-filter active" data-category="all">📋 Alle</button>
+        <button class="btn secondary small catalog-filter" data-category="food">🍎 Lebensmittel</button>
+        <button class="btn secondary small catalog-filter" data-category="drinks">🥤 Getränke</button>
+        <button class="btn secondary small catalog-filter" data-category="household">🧽 Haushalt</button>
+        <button class="btn secondary small catalog-filter" data-category="snacks">🍫 Snacks</button>
+        <button class="btn secondary small catalog-filter" data-category="frozen">🧊 Tiefkühl</button>
       </div>
+      <div class="catalog-grid" id="catalogGrid"></div>
     </div>
+  </div>
 
-    <div id="notificationArea"></div>
+  <div id="employeesMenu" class="overlay hidden">
+    <div class="panel" style="max-width: 700px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h1>👥 Mitarbeiter</h1>
+        <button class="btn" id="btnHireEmployee">+ Einstellen</button>
+      </div>
+      <div id="employeesList"></div>
+      <button class="btn secondary" id="btnCloseEmployees">← Zurück</button>
+    </div>
+  </div>
+
+  <div id="upgradesMenu" class="overlay hidden">
+    <div class="panel" style="max-width: 900px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h1>📈 Upgrades & Forschung</h1>
+        <div class="hud-panel mini"><div class="hud-label">Forschungspunkte</div><div class="hud-value" id="researchPoints" style="color: #9b59b6;">0</div></div>
+      </div>
+      <div class="upgrade-tree" id="upgradeTree"></div>
+      <button class="btn secondary" id="btnCloseUpgrades">← Zurück</button>
+    </div>
+  </div>
+
+  <div id="buildMenu" class="overlay hidden">
+    <div class="panel" style="max-width: 800px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h1>🔨 Bauen & Einrichten</h1>
+        <div class="hud-panel mini"><div class="hud-label">Budget</div><div class="hud-value money" id="buildMoney">€5.000,00</div></div>
+      </div>
+      <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
+        <button class="btn secondary small build-filter active" data-category="all">📋 Alle</button>
+        <button class="btn secondary small build-filter" data-category="shelves">📦 Regale</button>
+        <button class="btn secondary small build-filter" data-category="cooling">❄️ Kühlung</button>
+        <button class="btn secondary small build-filter" data-category="checkout">💳 Kasse</button>
+        <button class="btn secondary small build-filter" data-category="decor">🎨 Deko</button>
+        <button class="btn secondary small build-filter" data-category="staff">👥 Personal</button>
+      </div>
+      <div class="catalog-grid" id="buildGrid"></div>
+      <button class="btn secondary" id="btnCloseBuild">← Schließen</button>
+    </div>
   </div>
 
   <script type="importmap">
