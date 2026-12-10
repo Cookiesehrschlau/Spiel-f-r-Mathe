@@ -3736,14 +3736,122 @@ function saveSettings() {
 }
 
 function refreshLoadSlots() {
-  // TODO: Implement save loading
-  document.getElementById('loadSlots').innerHTML = '<p style="color: #888; text-align: center; padding: 2rem;">Noch keine Spielstände vorhanden</p>';
+  const saves = getSaveSlots();
+  const container = document.getElementById('loadSlots');
+  
+  if (saves.every(s => !s)) {
+    container.innerHTML = '<p style="color: #888; text-align: center; padding: 2rem;">Noch keine Spielstände vorhanden</p>';
+    return;
+  }
+  
+  container.innerHTML = saves.map((save, i) => {
+    if (!save) {
+      return `
+        <div class="save-slot empty">
+          <div class="save-slot-info">
+            <span class="save-slot-name">Slot ${i + 1} (leer)</span>
+            <span class="save-slot-meta">Kein Spielstand</span>
+          </div>
+        </div>
+      `;
+    }
+    
+    const date = new Date(save.timestamp);
+    const dateStr = date.toLocaleDateString('de-DE') + ' ' + date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    const sm = save.supermarket;
+    const moneyStr = sm ? `€${(sm.money / 100).toFixed(2)}` : '€0,00';
+    const dayStr = sm ? `Tag ${sm.day}` : 'Tag 1';
+    
+    return `
+      <div class="save-slot">
+        <div class="save-slot-info">
+          <span class="save-slot-name">${save.name}</span>
+          <span class="save-slot-meta">${dateStr} | ${dayStr} | ${moneyStr} | Ruf: ${sm?.reputation || 0}/100</span>
+        </div>
+        <div class="save-slot-actions">
+          <button class="btn small" onclick="loadGame(${i})">📂 Laden</button>
+          <button class="btn small danger" onclick="deleteSave(${i})">🗑️</button>
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 function refreshSaveSlots() {
-  // TODO: Implement save saving
-  document.getElementById('saveSlots').innerHTML = '<p style="color: #888; text-align: center; padding: 2rem;">Speicherslots werden angezeigt...</p>';
+  const saves = getSaveSlots();
+  const container = document.getElementById('saveSlots');
+  
+  container.innerHTML = saves.map((save, i) => {
+    if (!save) {
+      return `
+        <div class="save-slot empty">
+          <div class="save-slot-info">
+            <span class="save-slot-name">Slot ${i + 1} (leer)</span>
+            <span class="save-slot-meta">Verfügbar für neuen Spielstand</span>
+          </div>
+          <div class="save-slot-actions">
+            <button class="btn small" onclick="saveToSlot(${i})">💾 Hier speichern</button>
+          </div>
+        </div>
+      `;
+    }
+    
+    const date = new Date(save.timestamp);
+    const dateStr = date.toLocaleDateString('de-DE') + ' ' + date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    const sm = save.supermarket;
+    const moneyStr = sm ? `€${(sm.money / 100).toFixed(2)}` : '€0,00';
+    const dayStr = sm ? `Tag ${sm.day}` : 'Tag 1';
+    
+    return `
+      <div class="save-slot">
+        <div class="save-slot-info">
+          <span class="save-slot-name">${save.name}</span>
+          <span class="save-slot-meta">${dateStr} | ${dayStr} | ${moneyStr} | Ruf: ${sm?.reputation || 0}/100</span>
+        </div>
+        <div class="save-slot-actions">
+          <button class="btn small" onclick="saveToSlot(${i})">💾 Überschreiben</button>
+          <button class="btn small danger" onclick="deleteSave(${i})">🗑️</button>
+        </div>
+      </div>
+    `;
+  }).join('');
 }
+
+function saveToSlot(slotIndex) {
+  const name = prompt('Name für den Spielstand:', `Spielstand ${slotIndex + 1}`);
+  if (name !== null) {
+    saveGame(slotIndex, name);
+    refreshSaveSlots();
+    refreshLoadSlots();
+  }
+}
+
+// Make functions global for onclick handlers
+window.loadGame = loadGame;
+window.deleteSave = deleteSave;
+window.saveToSlot = saveToSlot;
+
+// Auto-save
+let autoSaveTimer = 0;
+function updateAutoSave(delta) {
+  if (!GameState.settings.autoSave) return;
+  if (GameState.currentScreen !== 'game') return;
+  if (GameState.currentSaveId === null) return;
+  
+  autoSaveTimer += delta;
+  if (autoSaveTimer >= 120) {
+    autoSaveTimer = 0;
+    saveGame(GameState.currentSaveId, `Auto-Save Tag ${GameState.supermarket.day}`);
+    showNotification('💾 Auto-Save', 'info');
+  }
+}
+
+// Add auto-save to supermarket update loop
+const originalUpdateSupermarket = updateSupermarket;
+updateSupermarket = function(delta) {
+  originalUpdateSupermarket(delta);
+  updateAutoSave(delta);
+};
 
 function toggleInventory() {
   if (GameState.currentScreen === 'game') {
