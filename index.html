@@ -3,57 +3,180 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Mathe-Spiel</title>
+  <title>Supermarkt Simulator - Mathe Edition</title>
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; overflow: hidden; background: #1a1a2e; }
+    #app { width: 100vw; height: 100vh; position: relative; }
+    canvas { display: block; }
+    
+    .overlay {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, #0f0f23 0%, #1a1a3e 50%, #2d1b4e 100%);
+      z-index: 10; transition: opacity 0.3s, visibility 0.3s;
     }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    .overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    
+    .panel {
+      background: rgba(20, 20, 40, 0.95); border: 2px solid #ff6b35;
+      border-radius: 16px; padding: 2rem; max-width: 500px; width: 90%;
+      box-shadow: 0 0 30px rgba(255, 107, 53, 0.3), inset 0 0 30px rgba(255, 107, 53, 0.1);
+      text-align: center; color: #fff;
     }
-    .container {
-      text-align: center;
-      padding: 2rem;
-    }
-    h1 {
-      color: white;
-      font-size: 2.5rem;
-      margin-bottom: 2rem;
-    }
+    h1 { font-size: 2.5rem; margin-bottom: 0.5rem; background: linear-gradient(135deg, #ff6b35, #ffd700); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .subtitle { color: #aaa; margin-bottom: 2rem; font-size: 1.1rem; }
+    
     .btn {
-      display: inline-block;
-      padding: 1rem 2.5rem;
-      font-size: 1.25rem;
-      font-weight: 600;
-      color: #667eea;
-      background: white;
-      border: none;
-      border-radius: 50px;
-      cursor: pointer;
+      display: inline-block; width: 100%; padding: 1rem 1.5rem; margin: 0.75rem 0;
+      font-size: 1.1rem; font-weight: 600; color: #1a1a2e; background: linear-gradient(135deg, #ff6b35, #ff9f1c);
+      border: none; border-radius: 10px; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;
       text-decoration: none;
-      transition: transform 0.2s, box-shadow 0.2s;
     }
-    .btn:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(255, 107, 53, 0.5); }
+    .btn:active { transform: translateY(0); }
+    .btn.secondary { background: linear-gradient(135deg, #3a3a5a, #2a2a4a); color: #fff; border: 1px solid #ff6b35; }
+    .btn.secondary:hover { box-shadow: 0 8px 25px rgba(255, 107, 53, 0.3); }
+    .btn.small { padding: 0.5rem 1rem; font-size: 0.9rem; }
+    
+    .character-preview { margin: 1.5rem 0; height: 200px; position: relative; }
+    
+    .customization-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin: 1rem 0; }
+    .custom-option {
+      background: rgba(255,255,255,0.05); border: 2px solid transparent; border-radius: 10px;
+      padding: 1rem; cursor: pointer; transition: all 0.2s;
     }
-    .btn:active {
-      transform: translateY(0);
+    .custom-option:hover { border-color: #ff6b35; background: rgba(255,107,53,0.1); }
+    .custom-option.selected { border-color: #ffd700; background: rgba(255,215,0,0.15); }
+    .custom-option img { width: 60px; height: 60px; object-fit: contain; margin-bottom: 0.5rem; }
+    .custom-option span { font-size: 0.85rem; color: #ccc; }
+    
+    .stats-bar { display: flex; justify-content: space-around; margin: 1rem 0; padding: 1rem; background: rgba(0,0,0,0.3); border-radius: 10px; }
+    .stat { text-align: center; }
+    .stat-value { font-size: 1.5rem; font-weight: bold; color: #ffd700; }
+    .stat-label { font-size: 0.75rem; color: #888; text-transform: uppercase; }
+    
+    .math-problem {
+      background: rgba(255,107,53,0.2); border: 2px solid #ff6b35; border-radius: 10px;
+      padding: 1.5rem; margin: 1rem 0; font-size: 1.5rem; color: #fff;
     }
+    .math-problem .number { color: #ffd700; font-weight: bold; }
+    .answer-input {
+      width: 100%; padding: 1rem; font-size: 1.5rem; text-align: center;
+      background: rgba(0,0,0,0.5); border: 2px solid #3a3a5a; border-radius: 10px; color: #fff;
+      outline: none; transition: border-color 0.2s;
+    }
+    .answer-input:focus { border-color: #ff6b35; }
+    .answer-input.correct { border-color: #4ade80; background: rgba(74, 222, 128, 0.1); }
+    .answer-input.wrong { border-color: #f87171; background: rgba(248, 113, 113, 0.1); }
+    
+    .game-hud { position: absolute; top: 1rem; left: 1rem; right: 1rem; display: flex; justify-content: space-between; z-index: 5; pointer-events: none; }
+    .hud-panel { background: rgba(20,20,40,0.9); border: 1px solid #ff6b35; border-radius: 10px; padding: 0.75rem 1.5rem; pointer-events: auto; }
+    .hud-panel h3 { font-size: 0.9rem; color: #ffd700; margin-bottom: 0.25rem; }
+    .hud-panel p { font-size: 1.25rem; font-weight: bold; color: #fff; }
+    
+    .customer-bubble {
+      position: absolute; background: #fff; border-radius: 20px; padding: 1rem 1.5rem;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3); max-width: 250px; pointer-events: none;
+      animation: popIn 0.3s ease-out;
+    }
+    .customer-bubble::after { content: ''; position: absolute; bottom: -10px; left: 20px; width: 0; height: 0; border-left: 10px solid transparent; border-right: 10px solid transparent; border-top: 10px solid #fff; }
+    @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    
+    .shelf { position: absolute; background: linear-gradient(135deg, #8b4513, #a0522d); border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.4); }
+    .product { position: absolute; width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; cursor: pointer; transition: transform 0.2s; }
+    .product:hover { transform: scale(1.1); }
+    
+    .notification { position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%); background: rgba(20,20,40,0.95); border: 2px solid #4ade80; color: #4ade80; padding: 1rem 2rem; border-radius: 10px; font-weight: 600; z-index: 100; animation: slideUp 0.3s ease-out; }
+    .notification.error { border-color: #f87171; color: #f87171; }
+    @keyframes slideUp { from { transform: translateX(-50%) translateY(100px); opacity: 0; } to { transform: translateX(-50%) translateY(0); opacity: 1; } }
+    
+    .loading-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #0f0f23; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; color: #fff; }
+    .loading-bar { width: 300px; height: 6px; background: #3a3a5a; border-radius: 3px; margin-top: 1rem; overflow: hidden; }
+    .loading-progress { height: 100%; background: linear-gradient(90deg, #ff6b35, #ffd700); width: 0%; transition: width 0.3s; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <h1>Mathe-Spiel</h1>
-    <p style="color: white; font-size: 1.25rem; margin-bottom: 2rem;">hier mein spiel</p>
-    <a href="game.html" class="btn">Testspiel starten</a>
+  <div id="loading" class="loading-screen">
+    <h1>Supermarkt Simulator</h1>
+    <p>Lade Assets...</p>
+    <div class="loading-bar"><div class="loading-progress" id="loadProgress"></div></div>
   </div>
+
+  <div id="app">
+    <div id="menuOverlay" class="overlay">
+      <div class="panel">
+        <h1>Supermarkt Simulator</h1>
+        <p class="subtitle">Mathe Edition - Lerne beim Einkaufen</p>
+        <div class="character-preview" id="menuCharPreview"></div>
+        <button class="btn" id="btnPlay">🛒 Spiel starten</button>
+        <button class="btn secondary" id="btnCustomize">✨ Charakter anpassen</button>
+        <button class="btn secondary" id="btnStats">📊 Statistiken</button>
+      </div>
+    </div>
+
+    <div id="customizeOverlay" class="overlay hidden">
+      <div class="panel" style="max-width: 700px; max-height: 90vh; overflow-y: auto;">
+        <h1>Charakter anpassen</h1>
+        <div class="character-preview" id="customizeCharPreview"></div>
+        <div class="stats-bar">
+          <div class="stat"><div class="stat-value" id="statSpeed">5</div><div class="stat-label">Geschwindigkeit</div></div>
+          <div class="stat"><div class="stat-value" id="statMath">5</div><div class="stat-label">Mathe Bonus</div></div>
+          <div class="stat"><div class="stat-value" id="statLuck">5</div><div class="stat-label">Glück</div></div>
+        </div>
+        
+        <h3 style="color: #ff6b35; margin: 1rem 0 0.5rem;">Körper</h3>
+        <div class="customization-grid" id="bodyOptions"></div>
+        
+        <h3 style="color: #ff6b35; margin: 1rem 0 0.5rem;">Kopf</h3>
+        <div class="customization-grid" id="headOptions"></div>
+        
+        <h3 style="color: #ff6b35; margin: 1rem 0 0.5rem;">Outfit</h3>
+        <div class="customization-grid" id="outfitOptions"></div>
+        
+        <h3 style="color: #ff6b35; margin: 1rem 0 0.5rem;">Accessoires</h3>
+        <div class="customization-grid" id="accessoryOptions"></div>
+        
+        <button class="btn" id="btnSaveChar">💾 Speichern & Zurück</button>
+      </div>
+    </div>
+
+    <div id="statsOverlay" class="overlay hidden">
+      <div class="panel">
+        <h1>📊 Statistiken</h1>
+        <div id="statsContent" style="text-align: left; color: #ccc; line-height: 2;"></div>
+        <button class="btn secondary" id="btnBackFromStats">Zurück</button>
+      </div>
+    </div>
+
+    <div id="gameHud" class="game-hud hidden">
+      <div class="hud-panel"><h3>💰 Geld</h3><p id="hudMoney">€50.00</p></div>
+      <div class="hud-panel"><h3>🧮 Level</h3><p id="hudLevel">1</p></div>
+      <div class="hud-panel"><h3>⭐ XP</h3><p id="hudXP">0/100</p></div>
+      <div class="hud-panel"><h3>🛒 Warenkorb</h3><p id="hudCart">0/5</p></div>
+    </div>
+
+    <div id="mathOverlay" class="overlay hidden" style="justify-content: flex-end; padding-bottom: 20vh;">
+      <div class="panel" style="max-width: 400px; width: 90%; margin-bottom: 2rem;">
+        <h2 style="color: #ff6b35; margin-bottom: 1rem;">Kassen-Mathe</h2>
+        <div class="math-problem" id="mathProblem">2 + 3 = ?</div>
+        <input type="number" class="answer-input" id="answerInput" placeholder="Antwort eingeben" autocomplete="off">
+        <button class="btn" id="btnSubmitAnswer">Bestätigen</button>
+        <p id="mathFeedback" style="margin-top: 1rem; min-height: 1.5rem;"></p>
+      </div>
+    </div>
+
+    <div id="notificationArea"></div>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module" src="game.js"></script>
 </body>
 </html>
