@@ -129,7 +129,7 @@ async function startNewGame() {
   GameState.currentScreen = 'game'; GameState.isPaused = false; GameState.isSpectator = false; GameState.currentSaveId = null;
   GameState.player.position.set(0,0,0); GameState.player.velocity.set(0,0,0);
   GameState.camera.yaw = 0; GameState.camera.pitch = 0; GameState.camera.distance = 5;
-  showScreen('game'); hideAllMenus();
+  hideAllMenus();
   
   // NOW show loading and init
   await initGameWithLoading();
