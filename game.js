@@ -178,7 +178,7 @@ class RealisticCharacter {
   createLeg(side,p,m){ const isLeft=side==='left'; const thighBone=isLeft?this.bones.leftThigh:this.bones.rightThigh; const shinBone=isLeft?this.bones.leftShin:this.bones.rightShin; const footBone=isLeft?this.bones.leftFoot:this.bones.rightFoot; const toesBone=isLeft?this.bones.leftToes:this.bones.rightToes; const pre=isLeft?'left':'right'; const tG=tapered(p.headSize*0.22,p.headSize*0.18,p.upperLeg); this.meshes[pre+'Thigh']=new THREE.Mesh(tG,m.pants); this.meshes[pre+'Thigh'].position.y=-p.upperLeg*0.5; this.meshes[pre+'Thigh'].castShadow=true; thighBone.add(this.meshes[pre+'Thigh']); const sG=tapered(p.headSize*0.16,p.headSize*0.12,p.lowerLeg); this.meshes[pre+'Shin']=new THREE.Mesh(sG,m.pants); this.meshes[pre+'Shin'].position.y=-p.lowerLeg*0.5; this.meshes[pre+'Shin'].castShadow=true; shinBone.add(this.meshes[pre+'Shin']); const fG=new THREE.BoxGeometry(p.headSize*0.18,p.foot*0.5,p.headSize*0.3); this.meshes[pre+'Foot']=new THREE.Mesh(fG,m.shoes); this.meshes[pre+'Foot'].position.set(0,-p.foot*0.25,p.foot*0.15); this.meshes[pre+'Foot'].castShadow=true; footBone.add(this.meshes[pre+'Foot']); const t2G=new THREE.BoxGeometry(p.headSize*0.16,p.foot*0.3,p.foot*0.5); this.meshes[pre+'Toes']=new THREE.Mesh(t2G,m.shoes); this.meshes[pre+'Toes'].position.set(0,-p.foot*0.15,p.foot*0.5); this.meshes[pre+'Toes'].castShadow=true; toesBone.add(this.meshes[pre+'Toes']); }
   setupAnimationMixer(){ this.mixer=new THREE.AnimationMixer(this.group); this.animationTime=0; this.currentAnimation='idle'; this.animationSpeed=1; this.animationBlend=0; this.targetAnimation='idle'; }
   update(delta,input){ this.animationTime+=delta*this.animationSpeed; const moveSpeed=new THREE.Vector2(input.moveX,input.moveZ).length(); const isMoving=moveSpeed>0.1; const isSprinting=input.sprint&&isMoving; const isCrouching=input.crouch; if(isCrouching){this.targetAnimation='crouch';this.animationSpeed=0.5;}else if(isSprinting){this.targetAnimation='run';this.animationSpeed=1.8;}else if(isMoving){this.targetAnimation='walk';this.animationSpeed=1;}else{this.targetAnimation='idle';this.animationSpeed=1;} this.animationBlend=THREE.MathUtils.lerp(this.animationBlend,this.currentAnimation===this.targetAnimation?1:0,delta*8); if(this.animationBlend>0.99&&this.currentAnimation!==this.targetAnimation){this.currentAnimation=this.targetAnimation;} this.applyProceduralAnimation(input,moveSpeed); this.mixer.update(delta); }
-  applyProceduralAnimation(input,moveSpeed){ const t=this.animationTime; const p=this.proportions; const breath=Math.sin(t*2)*0.02; if(this.bones.spine)this.bones.spine.rotation.x=breath*0.5; if(this.bones.spine1)this.bones.spine1.rotation.x=breath*0.3; if(this.bones.spine2)this.bones.spine2.rotation.x=breath*0.2; if(this.bones.head){this.bones.head.rotation.y=Math.sin(t*0.7)*0.02; this.bones.head.rotation.x=Math.sin(t*1.1)*0.01;} if(this.currentAnimation==='idle'){ const shift=Math.sin(t*0.5)*0.03; this.bones.hips.rotation.z=shift; this.bones.hips.rotation.x=Math.sin(t*0.7)*0.02; const arm=Math.sin(t*0.8)*0.1; if(this.bones.leftArm)this.bones.leftArm.rotation.x=arm*0.5; if(this.bones.rightArm)this.bones.rightArm.rotation.x=-arm*0.5; if(this.bones.leftForearm)this.bones.leftForearm.rotation.x=-arm*0.2; if(this.bones.rightForearm)this.bones.rightForearm.rotation.x=arm*0.2; } else if(this.currentAnimation==='walk'||this.currentAnimation==='run'){ const sp=this.currentAnimation==='run'?1.5:1; const str=this.currentAnimation==='run'?1.2:0.8; const lp=t*8*sp; const llr=Math.sin(lp)*str, rlr=Math.sin(lp+Math.PI)*str; if(this.bones.leftThigh)this.bones.leftThigh.rotation.x=llr; if(this.bones.rightThigh)this.bones.rightThigh.rotation.x=rlr; if(this.bones.leftShin)this.bones.leftShin.rotation.x=Math.max(0,-llr*0.8)+Math.sin(lp*2)*0.1; if(this.bones.rightShin)this.bones.rightShin.rotation.x=Math.max(0,-rlr*0.8)+Math.sin(lp*2+Math.PI)*0.1; if(this.bones.leftFoot)this.bones.leftFoot.rotation.x=-Math.max(0,llr*0.5); if(this.bones.rightFoot)this.bones.rightFoot.rotation.x=-Math.max(0,rlr*0.5); if(this.bones.leftToes)this.bones.leftToes.rotation.x=Math.sin(lp)*0.3; if(this.bones.rightToes)this.bones.rightToes.rotation.x=Math.sin(lp+Math.PI)*0.3; const ap=lp+Math.PI; const astr=str*0.7; if(this.bones.leftArm)this.bones.leftArm.rotation.x=Math.sin(ap)*astr; if(this.bones.rightArm)this.bones.rightArm.rotation.x=Math.sin(ap+Math.PI)*astr; if(this.bones.leftForearm)this.bones.leftForearm.rotation.x=Math.sin(ap)*astr*0.3; if(this.bones.rightForearm)this.bones.rightForearm.rotation.x=Math.sin(ap+Math.PI)*astr*0.3; this.bones.hips.rotation.z=Math.sin(lp*2)*0.04*moveSpeed; this.bones.hips.rotation.x=Math.cos(lp)*0.05*moveSpeed; this.bones.hips.position.y=Math.abs(Math.sin(lp))*0.02*moveSpeed; this.bones.spine.rotation.z=-Math.sin(lp*2)*0.03*moveSpeed; this.bones.spine1.rotation.z=-Math.sin(lp*2)*0.02*moveSpeed; } else if(this.currentAnimation==='crouch'){ this.bones.hips.position.y=-0.4; this.bones.hips.rotation.x=0.3; if(this.bones.leftThigh)this.bones.leftThigh.rotation.x=0.8; if(this.bones.rightThigh)this.bones.rightThigh.rotation.x=0.8; if(this.bones.leftShin)this.bones.leftShin.rotation.x=-0.6; if(this.bones.rightShin)this.bones.rightShin.rotation.x=-0.6; if(this.bones.leftFoot)this.bones.leftFoot.rotation.x=0.2; if(this.bones.rightFoot)this.bones.rightFoot.rotation.x=0.2; if(this.bones.leftArm)this.bones.leftArm.rotation.x=-0.5; if(this.bones.rightArm)this.bones.rightArm.rotation.x=-0.5; if(this.bones.leftForearm)this.bones.leftForearm.rotation.x=0.3; if(this.bones.rightForearm)this.bones.rightForearm.rotation.x=0.3; if(isMoving){ const wp=t*6, ws=0.4; if(this.bones.leftThigh)this.bones.leftThigh.rotation.x=0.8+Math.sin(wp)*ws; if(this.bones.rightThigh)this.bones.rightThigh.rotation.x=0.8+Math.sin(wp+Math.PI)*ws; } } if(input.lookYaw!==undefined&&input.lookPitch!==undefined){ const hy=THREE.MathUtils.clamp(input.lookYaw*0.3,-0.8,0.8); const hp=THREE.MathUtils.clamp(-input.lookPitch*0.4,-0.6,0.6); if(this.bones.neck){this.bones.neck.rotation.y=hy; this.bones.neck.rotation.x=hp;} } }
+  applyProceduralAnimation(input,moveSpeed){ const t=this.animationTime; const p=this.proportions; const breath=Math.sin(t*2)*0.02; if(this.bones.spine)this.bones.spine.rotation.x=breath*0.5; if(this.bones.spine1)this.bones.spine1.rotation.x=breath*0.3; if(this.bones.spine2)this.bones.spine2.rotation.x=breath*0.2; if(this.bones.head){this.bones.head.rotation.y=Math.sin(t*0.7)*0.02; this.bones.head.rotation.x=Math.sin(t*1.1)*0.01;} if(this.currentAnimation==='idle'){ const shift=Math.sin(t*0.5)*0.03; this.bones.hips.rotation.z=shift; this.bones.hips.rotation.x=Math.sin(t*0.7)*0.02; const arm=Math.sin(t*0.8)*0.1; if(this.bones.leftArm)this.bones.leftArm.rotation.x=arm*0.5; if(this.bones.rightArm)this.bones.rightArm.rotation.x=-arm*0.5; if(this.bones.leftForearm)this.bones.leftForearm.rotation.x=-arm*0.2; if(this.bones.rightForearm)this.bones.rightForearm.rotation.x=arm*0.2; } else if(this.currentAnimation==='walk'||this.currentAnimation==='run'){ const sp=this.currentAnimation==='run'?1.5:1; const str=this.currentAnimation==='run'?1.2:0.8; const lp=t*8*sp; const llr=Math.sin(lp)*str, rlr=Math.sin(lp+Math.PI)*str; if(this.bones.leftThigh)this.bones.leftThigh.rotation.x=llr; if(this.bones.rightThigh)this.bones.rightThigh.rotation.x=rlr; if(this.bones.leftShin)this.bones.leftShin.rotation.x=Math.max(0,-llr*0.8)+Math.sin(lp*2)*0.1; if(this.bones.rightShin)this.bones.rightShin.rotation.x=Math.max(0,-rlr*0.8)+Math.sin(lp*2+Math.PI)*0.1; if(this.bones.leftFoot)this.bones.leftFoot.rotation.x=-Math.max(0,llr*0.5); if(this.bones.rightFoot)this.bones.rightFoot.rotation.x=-Math.max(0,rlr*0.5); if(this.bones.leftToes)this.bones.leftToes.rotation.x=Math.sin(lp)*0.3; if(this.bones.rightToes)this.bones.rightToes.rotation.x=Math.sin(lp+Math.PI)*0.3; const ap=lp+Math.PI; const astr=str*0.7; if(this.bones.leftArm)this.bones.leftArm.rotation.x=Math.sin(ap)*astr; if(this.bones.rightArm)this.bones.rightArm.rotation.x=Math.sin(ap+Math.PI)*astr; if(this.bones.leftForearm)this.bones.leftForearm.rotation.x=Math.sin(ap)*astr*0.3; if(this.bones.rightForearm)this.bones.rightForearm.rotation.x=Math.sin(ap+Math.PI)*astr*0.3; this.bones.hips.rotation.z=Math.sin(lp*2)*0.04*moveSpeed; this.bones.hips.rotation.x=Math.cos(lp)*0.05*moveSpeed; this.bones.hips.position.y=Math.abs(Math.sin(lp))*0.02*moveSpeed; this.bones.spine.rotation.z=-Math.sin(lp*2)*0.03*moveSpeed; this.bones.spine1.rotation.z=-Math.sin(lp*2)*0.02*moveSpeed; } else if(this.currentAnimation==='crouch'){ this.bones.hips.position.y=-0.4; this.bones.hips.rotation.x=0.3; if(this.bones.leftThigh)this.bones.leftThigh.rotation.x=0.8; if(this.bones.rightThigh)this.bones.rightThigh.rotation.x=0.8; if(this.bones.leftShin)this.bones.leftShin.rotation.x=-0.6; if(this.bones.rightShin)this.bones.rightShin.rotation.x=-0.6; if(this.bones.leftFoot)this.bones.leftFoot.rotation.x=0.2; if(this.bones.rightFoot)this.bones.rightFoot.rotation.x=0.2; if(this.bones.leftArm)this.bones.leftArm.rotation.x=-0.5; if(this.bones.rightArm)this.bones.rightArm.rotation.x=-0.5; if(this.bones.leftForearm)this.bones.leftForearm.rotation.x=0.3; if(this.bones.rightForearm)this.bones.rightForearm.rotation.x=0.3; if(input.moveX!==0||input.moveZ!==0){ const wp=t*6, ws=0.4; if(this.bones.leftThigh)this.bones.leftThigh.rotation.x=0.8+Math.sin(wp)*ws; if(this.bones.rightThigh)this.bones.rightThigh.rotation.x=0.8+Math.sin(wp+Math.PI)*ws; } } if(input.lookYaw!==undefined&&input.lookPitch!==undefined){ const hy=THREE.MathUtils.clamp(input.lookYaw*0.3,-0.8,0.8); const hp=THREE.MathUtils.clamp(-input.lookPitch*0.4,-0.6,0.6); if(this.bones.neck){this.bones.neck.rotation.y=hy; this.bones.neck.rotation.x=hp;} } }
   getEyePosition(){ const ep=new THREE.Vector3(0,this.proportions.headSize*0.6,this.proportions.headSize*0.45); this.bones.head.getWorldPosition(ep); return ep; }
 }
 
@@ -187,7 +187,7 @@ function initMenu() {
   setupUI();
   showScreen('mainMenu');
   const loading = document.getElementById('loading');
-  if (loading) { loading.classList.add('hidden'); setTimeout(() => loading.remove(), 400); }
+  if (loading) { loading.classList.add('hidden'); }
 }
 
 async function initGame() {
@@ -198,46 +198,62 @@ async function initGame() {
   const tip = document.getElementById('loadTip');
   
   if (loading) { loading.classList.remove('hidden'); loading.style.display = 'flex'; }
+  if (progress) progress.style.width = '0%';
+  if (percentText) percentText.textContent = '0%';
+  if (stageText) stageText.textContent = 'Starte...';
   
   const stages = [
     { name: 'Three.js initialisieren...', progress: 10, fn: setupThreeJS },
-    { name: 'Renderer erstellen...', progress: 20, fn: () => {} },
-    { name: 'Lichter platzieren...', progress: 30, fn: () => {} },
-    { name: 'Charakter modellieren...', progress: 45, fn: createCharacter },
-    { name: 'Supermarkt bauen...', progress: 65, fn: createEnvironment },
-    { name: 'Regale befüllen...', progress: 80, fn: () => {} },
-    { name: 'Kassen aufbauen...', progress: 90, fn: () => {} },
-    { name: 'Mitarbeiter einstellen...', progress: 95, fn: () => {} },
+    { name: 'Renderer & Lichter...', progress: 25, fn: () => {} },
+    { name: 'Charakter erstellen...', progress: 45, fn: createCharacter },
+    { name: 'Supermarkt bauen...', progress: 70, fn: createEnvironment },
+    { name: 'Regale & Kassen...', progress: 90, fn: () => {} },
     { name: 'Fertig!', progress: 100, fn: () => {} }
   ];
   
   let currentStage = 0; let currentProgress = 0;
   
-  function animateProgress() {
-    currentProgress += (stages[currentStage]?.progress - currentProgress) * 0.15;
+  async function animateProgress() {
+    currentProgress += (stages[currentStage]?.progress - currentProgress) * 0.1;
+    
     if (progress) progress.style.width = Math.min(currentProgress, 100) + '%';
     if (percentText) percentText.textContent = Math.round(Math.min(currentProgress, 100)) + '%';
+    
     if (currentStage < stages.length && currentProgress >= (stages[currentStage]?.progress || 100) - 1) {
       if (stageText) stageText.textContent = stages[currentStage]?.name || 'Fertig!';
-      if (stages[currentStage]?.fn) { try { await stages[currentStage].fn(); } catch (e) { console.error('Stage failed:', e); } }
+      
+      if (stages[currentStage]?.fn) {
+        try { await stages[currentStage].fn(); } catch (e) { console.error('Stage failed:', e); }
+      }
+      await new Promise(r => setTimeout(r, 150));
       currentStage++;
     }
-    if (currentStage < stages.length || currentProgress < 99) { requestAnimationFrame(animateProgress); }
-    else { setTimeout(() => { if (loading) { loading.classList.add('hidden'); setTimeout(() => loading.remove(), 400); } }, 300); setupEventListeners(); animate(); }
+    
+    if (currentStage < stages.length || currentProgress < 99) {
+      requestAnimationFrame(animateProgress);
+    } else {
+      if (progress) progress.style.width = '100%';
+      if (percentText) percentText.textContent = '100%';
+      if (stageText) stageText.textContent = 'Fertig!';
+      
+      setTimeout(() => {
+        if (loading) { loading.classList.add('hidden'); loading.style.display = 'none'; }
+      }, 300);
+      
+      setupEventListeners();
+      animate();
+    }
+    if (currentStage < stages.length || currentProgress < 99) {
+      requestAnimationFrame(animateProgress);
+    }
   }
   
   const tips = [ '💡 Tipp: Drücke ESC für Menü', '💡 Tipp: WASD zum Bewegen, Maus zum Schauen', '💡 Tipp: Shift = Sprinten, Strg = Ducken', '💡 Tipp: E zum Interagieren (Regale, Kassen, Lager)', '💡 Tipp: F1 = Cheat Menu', '💡 Tipp: F2 = +1.000€, F3 = Regale füllen', '💡 Tipp: Einkaufswagen am Eingang nehmen', '💡 Tipp: Im Lager Bestellungen aufgeben', '💡 Tipp: Mitarbeiter füllen Regale automatisch', '💡 Tipp: Upgrades freischalten mit Ruf & Geld' ];
   let tipIndex = 0;
-  const tipInterval = setInterval(() => { if (tip) tip.textContent = tips[tipIndex % tips.length]; tipIndex++; }, 1000);
-  setTimeout(() => clearInterval(tipInterval), 5000);
+  const tipInterval = setInterval(() => { if (tip) tip.textContent = tips[tipIndex % tips.length]; tipIndex++; }, 800);
+  setTimeout(() => clearInterval(tipInterval), 6000);
+  
   animateProgress();
-}
-
-function startNewGame() {
-  GameState.currentScreen = 'game'; GameState.isPaused = false; GameState.currentSaveId = null;
-  GameState.player.position.set(0,0,0); GameState.player.velocity.set(0,0,0);
-  GameState.camera.yaw = 0; GameState.camera.pitch = 0;
-  showScreen('game'); hideAllMenus(); initGame();
 }
 
 // ============ THREE.JS SETUP ============
@@ -436,7 +452,7 @@ function setupUIButtons(){
   document.getElementById('btnMainMenu').onclick = returnToMainMenu;
   document.getElementById('btnBackFromSave').onclick = () => showScreen('pauseMenu');
 }
-function showScreen(id){ document.querySelectorAll('.overlay,.pause-overlay').forEach(el=>el.classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); GameState.currentScreen=id.replace('Menu','').replace('Menu',''); if(id==='loadMenu')refreshLoadSlots(); if(id==='saveMenu')refreshSaveSlots(); if(id==='settingsMenu')updateSettingsDisplay(); }
+function showScreen(id){ document.queryAll('.overlay,.pause-overlay').forEach(el=>el.classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); GameState.currentScreen=id.replace('Menu','').replace('Menu',''); if(id==='loadMenu')refreshLoadSlots(); if(id==='saveMenu')refreshSaveSlots(); if(id==='settingsMenu')updateSettingsDisplay(); }
 function togglePause(){ if(GameState.currentScreen==='game')pauseGame(); else if(GameState.currentScreen==='pauseMenu')resumeGame(); }
 function pauseGame(){ GameState.isPaused=true; document.exitPointerLock(); showScreen('pauseMenu'); }
 function resumeGame(){ GameState.isPaused=false; showScreen('game'); requestPointerLock(); }
