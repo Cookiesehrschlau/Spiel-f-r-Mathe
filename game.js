@@ -498,10 +498,4 @@ let fpsCounter = 0, fpsTime = 0, currentFPS = 0;
 function animate() { requestAnimationFrame(animate); const delta = Math.min(clock.getDelta(), 0.1); if (GameState.currentScreen === 'game' && !GameState.isPaused) { updateMovement(delta); updateSupermarket(delta); } if (character && GameState.currentScreen !== 'game') character.update(delta, { moveX: 0, moveZ: 0, sprint: false, crouch: false }); renderer.render(scene, camera); if (GameState.settings.showFPS) { fpsCounter++; fpsTime += delta; if (fpsTime >= 1) { currentFPS = fpsCounter; fpsCounter = 0; fpsTime = 0; } } }
 
 // ============ START ============
-function initMenu() {
-  setupUI();
-  showScreen('mainMenu');
-  const loading = document.getElementById('loading');
-  if (loading) { loading.classList.add('hidden'); loading.style.display = 'none'; }
-}
 initMenu();
