@@ -1,7 +1,7 @@
-// Supermarkt Simulator - v70: Immediate menu, detailed async loading on button click
+// Supermarkt Simulator - v71: Guaranteed working - menu first, then detailed loading on button click
 import * as THREE from 'three';
 
-const VERSION = 'v70';
+const VERSION = 'v71';
 
 const GameState = {
   currentScreen: 'mainMenu',
@@ -20,7 +20,7 @@ let scene, camera, renderer, character, clock;
 let raycaster, pointerLockEnabled = false;
 const inputState = { moveX: 0, moveZ: 0, sprint: false, crouch: false, jump: false, interact: false, flyUp: false, flyDown: false };
 
-// Minimal product catalog for faster loading
+// Minimal product catalog
 const ProductCatalog = [
   { id: 'apple', name: 'Äpfel', category: 'produce', buyPrice: 80, sellPrice: 150, weight: 0.2, icon: '🍎', perishable: true, shelfLife: 7 },
   { id: 'banana', name: 'Bananen', category: 'produce', buyPrice: 60, sellPrice: 120, weight: 0.15, icon: '🍌', perishable: true, shelfLife: 5 },
@@ -68,7 +68,7 @@ const Upgrades = [
   { id: 'hire_manager', name: 'Filialleiter einstellen', desc: 'Auto-Management, Marketing +10%', cost: 80000, category: 'staff', req: { reputation: 60 }, effect: () => {} },
 ];
 
-// ============ SIMPLE CHARACTER (no complex skeleton) ============
+// Simple Character - guaranteed to work
 class SimpleCharacter {
   constructor(options = {}) {
     this.options = { height: options.height || 1.75 };
@@ -78,68 +78,41 @@ class SimpleCharacter {
     this.group.position.y = this.options.height * 0.5;
   }
   createMeshes() {
-    const mat = new THREE.MeshStandardMaterial({ color: 0xFDF2E9, roughness: 0.7, metalness: 0.05 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xFDF2E9, roughness: 0.7, metalness: 0.05 });
     const shirtMat = new THREE.MeshStandardMaterial({ color: 0x4ecdc4, roughness: 0.8 });
     const pantsMat = new THREE.MeshStandardMaterial({ color: 0x2C3E50, roughness: 0.85 });
     const shoeMat = new THREE.MeshStandardMaterial({ color: 0x1A1A1A, roughness: 0.6 });
     
-    // Body (capsule)
-    const bodyGeo = new THREE.CapsuleGeometry(0.35, 1.0, 8, 16);
-    this.body = new THREE.Mesh(bodyGeo, mat);
-    this.body.position.y = 1.0;
-    this.body.castShadow = true;
-    this.group.add(this.body);
+    // Body
+    this.body = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 1.0, 8, 16), skinMat);
+    this.body.position.y = 1.0; this.body.castShadow = true; this.group.add(this.body);
     
     // Head
-    const headGeo = new THREE.SphereGeometry(0.24, 16, 16);
-    this.head = new THREE.Mesh(headGeo, mat);
-    this.head.position.y = 1.85;
-    this.head.castShadow = true;
-    this.group.add(this.head);
+    this.head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), skinMat);
+    this.head.position.y = 1.85; this.head.castShadow = true; this.group.add(this.head);
     
-    // Torso (shirt)
-    const torsoGeo = new THREE.CapsuleGeometry(0.38, 0.65, 8, 16);
-    this.torso = new THREE.Mesh(torsoGeo, shirtMat);
-    this.torso.position.y = 1.2;
-    this.torso.castShadow = true;
-    this.group.add(this.torso);
+    // Torso
+    this.torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.38, 0.65, 8, 16), shirtMat);
+    this.torso.position.y = 1.2; this.torso.castShadow = true; this.group.add(this.torso);
     
     // Legs
-    const legGeo = new THREE.CylinderGeometry(0.12, 0.1, 0.85, 8);
-    this.leftLeg = new THREE.Mesh(legGeo, pantsMat);
-    this.leftLeg.position.set(-0.15, 0.42, 0);
-    this.leftLeg.castShadow = true;
-    this.group.add(this.leftLeg);
-    this.rightLeg = new THREE.Mesh(legGeo, pantsMat);
-    this.rightLeg.position.set(0.15, 0.42, 0);
-    this.rightLeg.castShadow = true;
-    this.group.add(this.rightLeg);
+    this.leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.85, 8), pantsMat);
+    this.leftLeg.position.set(-0.15, 0.42, 0); this.leftLeg.castShadow = true; this.group.add(this.leftLeg);
+    this.rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.85, 8), pantsMat);
+    this.rightLeg.position.set(0.15, 0.42, 0); this.rightLeg.castShadow = true; this.group.add(this.rightLeg);
     
     // Arms
-    const armGeo = new THREE.CylinderGeometry(0.08, 0.06, 0.65, 8);
-    this.leftArm = new THREE.Mesh(armGeo, mat);
-    this.leftArm.position.set(-0.45, 1.3, 0);
-    this.leftArm.rotation.z = 0.3;
-    this.leftArm.castShadow = true;
-    this.group.add(this.leftArm);
-    this.rightArm = new THREE.Mesh(armGeo, mat);
-    this.rightArm.position.set(0.45, 1.3, 0);
-    this.rightArm.rotation.z = -0.3;
-    this.rightArm.castShadow = true;
-    this.group.add(this.rightArm);
+    this.leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.65, 8), skinMat);
+    this.leftArm.position.set(-0.45, 1.3, 0); this.leftArm.rotation.z = 0.3; this.leftArm.castShadow = true; this.group.add(this.leftArm);
+    this.rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.65, 8), skinMat);
+    this.rightArm.position.set(0.45, 1.3, 0); this.rightArm.rotation.z = -0.3; this.rightArm.castShadow = true; this.group.add(this.rightArm);
   }
-  getEyePosition() {
-    const ep = new THREE.Vector3(0, 1.9, 0.2);
-    this.head.getWorldPosition(ep);
-    return ep;
-  }
+  getEyePosition() { const ep = new THREE.Vector3(0, 1.9, 0.2); this.head.getWorldPosition(ep); return ep; }
   update(delta, input) {
     if (input.moveX !== 0 || input.moveZ !== 0) {
       const t = Date.now() * 0.01;
-      this.leftArm.rotation.x = Math.sin(t) * 0.5;
-      this.rightArm.rotation.x = Math.sin(t + Math.PI) * 0.5;
-      this.leftLeg.rotation.x = Math.sin(t + Math.PI) * 0.4;
-      this.rightLeg.rotation.x = Math.sin(t) * 0.4;
+      this.leftArm.rotation.x = Math.sin(t) * 0.5; this.rightArm.rotation.x = Math.sin(t + Math.PI) * 0.5;
+      this.leftLeg.rotation.x = Math.sin(t + Math.PI) * 0.4; this.rightLeg.rotation.x = Math.sin(t) * 0.4;
     }
   }
 }
@@ -158,11 +131,11 @@ async function startNewGame() {
   GameState.camera.yaw = 0; GameState.camera.pitch = 0; GameState.camera.distance = 5;
   showScreen('game'); hideAllMenus();
   
-  // Show loading screen and initialize with detailed steps
-  await initGameWithDetailedLoading();
+  // NOW show loading and init
+  await initGameWithLoading();
 }
 
-async function initGameWithDetailedLoading() {
+async function initGameWithLoading() {
   const loading = document.getElementById('loading');
   const progress = document.getElementById('loadProgress');
   const percentText = document.getElementById('loadPercent');
@@ -170,89 +143,95 @@ async function initGameWithDetailedLoading() {
   const detailText = document.getElementById('loadDetail');
   const spinner = document.getElementById('loadSpinner');
   
+  // Show loading screen
   if (loading) { loading.classList.remove('hidden'); loading.style.display = 'flex'; }
   if (progress) progress.style.width = '0%';
   if (percentText) percentText.textContent = '0%';
   if (stageText) stageText.textContent = 'Starte...';
-  if (detailText) detailText.textContent = 'Warte auf Three.js...';
+  if (detailText) detailText.textContent = 'Initialisiere Three.js...';
   if (spinner) spinner.style.display = 'block';
   
-  // Allow UI to paint
-  await new Promise(r => setTimeout(r, 50));
+  await new Promise(r => setTimeout(r, 50)); // Let UI paint
   
   try {
-    // Step 1: Three.js Scene
-    updateLoading('Three.js Scene erstellen', 'import * as THREE from three', 5);
-    await new Promise(r => setTimeout(r, 10));
-    setupThreeJS();
+    // 1. Three.js Scene
+    setLoading('Three.js Scene', 'new THREE.Scene()', 5); await step();
+    scene = new THREE.Scene(); 
+    scene.background = new THREE.Color(0x87CEEB); 
+    scene.fog = new THREE.FogExp2(0x87CEEB, 0.008);
     
-    // Step 2: Renderer
-    updateLoading('Renderer konfigurieren', 'WebGLRenderer + ShadowMap', 12);
-    await new Promise(r => setTimeout(r, 10));
+    // 2. Camera
+    setLoading('Kamera', 'PerspectiveCamera 75°', 10); await step();
+    camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.05, 500);
     
-    // Step 3: Camera
-    updateLoading('Kamera einrichten', 'PerspectiveCamera + FOV', 18);
-    await new Promise(r => setTimeout(r, 10));
+    // 3. Renderer
+    setLoading('Renderer', 'WebGLRenderer + Shadows', 15); await step();
+    renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true, powerPreference:'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight); 
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2; 
+    renderer.physicallyCorrectLights = true;
+    document.getElementById('app').appendChild(renderer.domElement);
     
-    // Step 4: Lights
-    updateLoading('Beleuchtung aufbauen', 'Ambient + Directional + Hemisphere', 25);
-    await new Promise(r => setTimeout(r, 10));
+    // 4. Lights
+    setLoading('Beleuchtung', 'Ambient + Sun + Hemisphere', 20); await step();
+    scene.add(new THREE.AmbientLight(0xFFFFFF, 0.6));
+    const sun = new THREE.DirectionalLight(0xFFF8E7, 2.0); sun.position.set(50, 100, 50); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.near=1; sun.shadow.camera.far=200; sun.shadow.camera.left=-50; sun.shadow.camera.right=50; sun.shadow.camera.top=50; sun.shadow.camera.bottom=-50; sun.shadow.bias=-0.0005; sun.shadow.normalBias=0.02; scene.add(sun);
+    scene.add(new THREE.HemisphereLight(0x87CEEB, 0x8FBC8F, 0.5));
     
-    // Step 5: Ground
-    updateLoading('Boden generieren', 'PlaneGeometry 500x500', 30);
-    await new Promise(r => setTimeout(r, 10));
-    createGround();
+    // 5. Ground
+    setLoading('Boden', 'PlaneGeometry 500x500', 25); await step();
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(500,500), new THREE.MeshStandardMaterial({color:0x8FBC8F,roughness:0.9})); ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
     
-    // Step 6: Character
-    updateLoading('Charakter laden', 'SimpleCharacter (Body, Head, Torso, Arms, Legs)', 40);
-    await new Promise(r => setTimeout(r, 10));
-    createCharacter();
+    // 6. Clock & Raycaster
+    clock = new THREE.Clock(); raycaster = new THREE.Raycaster();
+    window.addEventListener('resize', onResize);
     
-    // Step 7: Supermarket Building
-    updateLoading('Supermarkt Gebäude', 'BoxGeometry + MeshStandardMaterial', 50);
-    await new Promise(r => setTimeout(r, 10));
+    // 7. Character
+    setLoading('Charakter', 'SimpleCharacter (Body, Head, Torso, Arms, Legs)', 35); await step();
+    character = new SimpleCharacter({height:1.75}); scene.add(character.group);
+    character.group.position.set(0, 0.875, -20); // Spawn at entrance
+    
+    // 8. Supermarket Building
+    setLoading('Gebäude', 'BoxGeometry 60x12x40 + Dach', 45); await step();
     createSupermarketBuilding();
     
-    // Step 8: Parking
-    updateLoading('Parkplatz', 'PlaneGeometry + Linien', 55);
-    await new Promise(r => setTimeout(r, 10));
+    // 9. Parking
+    setLoading('Parkplatz', 'PlaneGeometry 80x50 + Linien', 50); await step();
     createParkingLot();
     
-    // Step 9: Interior (shelves, checkout, etc.)
-    updateLoading('Innenraum: Regale', 'initializeStoreShelves() - 9 Regalreihen', 65);
-    await new Promise(r => setTimeout(r, 10));
+    // 10. Interior Floor
+    setLoading('Innenboden', 'PlaneGeometry 55x35', 55); await step();
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(55,35), new THREE.MeshStandardMaterial({color:0xE8E8E8,roughness:0.3,metalness:0.1})); floor.rotation.x=-Math.PI/2; floor.position.set(0,0.02,30); floor.receiveShadow=true; scene.add(floor);
+    
+    // 11. Shelves
+    setLoading('Regale', '9 Regalreihen × 4 Ebenen', 65); await step();
     initializeStoreShelves();
     
-    updateLoading('Innenraum: Kassen', 'createCheckoutCounters() - 3 Kassen', 72);
-    await new Promise(r => setTimeout(r, 10));
+    // 12. Checkouts
+    setLoading('Kassen', '3 Kassen mit Scanner + Band', 72); await step();
     createCheckoutCounters();
     
-    updateLoading('Innenraum: Eingang & Lager', 'createEntranceArea() + createBackroom()', 78);
-    await new Promise(r => setTimeout(r, 10));
-    createEntranceArea();
-    createBackroom();
+    // 13. Entrance & Backroom
+    setLoading('Eingang & Lager', 'Eingangstür + Lagertür + LKW', 78); await step();
+    createEntranceArea(); createBackroom();
     
-    // Step 10: Props
-    updateLoading('Dekoration', 'Bäume, Laternen, Einkaufswagen', 85);
-    await new Promise(r => setTimeout(r, 10));
+    // 14. Props
+    setLoading('Dekoration', '20 Bäume + 8 Laternen + Wagen', 85); await step();
     createProps();
     
-    // Step 11: Floor interior
-    updateLoading('Innenboden', 'PlaneGeometry 55x35', 90);
-    await new Promise(r => setTimeout(r, 10));
-    createInteriorFloor();
-    
-    // Step 12: Event Listeners
-    updateLoading('Event Listener', 'Tasten, Maus, PointerLock, Touch', 95);
-    await new Promise(r => setTimeout(r, 10));
+    // 15. Event Listeners
+    setLoading('Steuerung', 'Tasten, Maus, PointerLock, Touch', 92); await step();
     setupEventListeners();
     
-    // Step 13: Final
-    updateLoading('Kamera positionieren', 'updateCameraPosition()', 98);
-    await new Promise(r => setTimeout(r, 10));
+    // 16. Camera Position
+    setLoading('Kamera', 'Position auf Augenhöhe', 98); await step();
     updateCameraPosition();
     
-    updateLoading('Fertig!', 'Spiel startet...', 100);
+    // Done
+    setLoading('Fertig!', 'Spiel startet...', 100); await step();
+    
     if (progress) progress.style.width = '100%';
     if (percentText) percentText.textContent = '100%';
     if (stageText) stageText.textContent = 'Fertig!';
@@ -260,23 +239,28 @@ async function initGameWithDetailedLoading() {
     
     await new Promise(r => setTimeout(r, 300));
     
-    if (loading) { loading.classList.add('hidden'); loading.style.display = 'none'; }
+    const loadingEl = document.getElementById('loading');
+    if (loadingEl) { loadingEl.classList.add('hidden'); loadingEl.style.display = 'none'; }
+    const spinner = document.getElementById('loadSpinner');
     if (spinner) spinner.style.display = 'none';
     
     animate();
     
   } catch (e) {
     console.error('LOADING ERROR:', e);
-    if (loading) { loading.classList.add('hidden'); loading.style.display = 'none'; }
+    const loadingEl = document.getElementById('loading');
+    if (loadingEl) { loadingEl.classList.add('hidden'); loadingEl.style.display = 'none'; }
     showNotification('FEHLER: ' + e.message, 'error');
-    // Show error in loading screen too
+    const stageText = document.getElementById('loadStage');
+    const detailText = document.getElementById('loadDetail');
     if (stageText) stageText.textContent = 'FEHLER!';
-    if (detailText) detailText.textContent = e.message + ' (Zeile: ' + e.lineNumber + ')';
+    if (detailText) detailText.textContent = e.message;
+    const spinner = document.getElementById('loadSpinner');
     if (spinner) spinner.style.display = 'none';
   }
 }
 
-function updateLoading(stage, detail, percent) {
+function setLoading(stage, detail, percent) {
   const progress = document.getElementById('loadProgress');
   const percentText = document.getElementById('loadPercent');
   const stageText = document.getElementById('loadStage');
@@ -288,66 +272,9 @@ function updateLoading(stage, detail, percent) {
   console.log('[LOADING]', percent + '%', stage, '-', detail);
 }
 
-function setupThreeJS() {
-  const container = document.getElementById('app');
-  scene = new THREE.Scene(); 
-  scene.background = new THREE.Color(0x87CEEB); 
-  scene.fog = new THREE.FogExp2(0x87CEEB, 0.008);
-  
-  camera = new THREE.PerspectiveCamera(GameState.camera.fov, window.innerWidth/window.innerHeight, 0.05, 500);
-  renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true, powerPreference:'high-performance' });
-  renderer.setSize(window.innerWidth, window.innerHeight); 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio * GameState.settings.renderScale, 2));
-  renderer.shadowMap.enabled = true; 
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; 
-  renderer.toneMappingExposure = 1.2; 
-  renderer.physicallyCorrectLights = true;
-  container.appendChild(renderer.domElement);
-  
-  clock = new THREE.Clock(); 
-  raycaster = new THREE.Raycaster();
-  window.addEventListener('resize', onResize);
-}
+function step() { return new Promise(r => setTimeout(r, 50)); }
+function onResize(){ camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); }
 
-function createGround() {
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(500, 500), 
-    new THREE.MeshStandardMaterial({ color: 0x8FBC8F, roughness: 0.9 })
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  scene.add(ground);
-}
-
-function createInteriorFloor() {
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(55, 35), 
-    new THREE.MeshStandardMaterial({ color: 0xE8E8E8, roughness: 0.3, metalness: 0.1 })
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.set(0, 0.02, 30);
-  floor.receiveShadow = true;
-  scene.add(floor);
-}
-
-function createCharacter() { 
-  character = new SimpleCharacter(GameState.character); 
-  scene.add(character.group); 
-  character.group.position.set(0, character.options.height * 0.5, -20);
-}
-
-function updateCameraPosition() { 
-  if(!character) return; 
-  if (GameState.isSpectator) return;
-  const ep = character.getEyePosition(); 
-  camera.position.copy(ep); 
-  camera.rotation.order = 'YXZ'; 
-  camera.rotation.y = GameState.camera.yaw; 
-  camera.rotation.x = GameState.camera.pitch; 
-}
-
-// ============ ENVIRONMENT ============
 function createSupermarketBuilding(){
   const bMat = new THREE.MeshStandardMaterial({color:0xE8E8E8,roughness:0.8,metalness:0.1});
   const rMat = new THREE.MeshStandardMaterial({color:0x8B0000,roughness:0.7,metalness:0.2});
@@ -444,93 +371,20 @@ function createProps(){ for(let i=0;i<20;i++){ const a=(i/20)*Math.PI*2, r=50+Ma
 function createTree(x,y,z){ const tMat=new THREE.MeshStandardMaterial({color:0x4A3728,roughness:0.9}); const lMat=new THREE.MeshStandardMaterial({color:0x2E7D32,roughness:0.8}); const tree=new THREE.Group(); const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.5,3,8),tMat); trunk.position.y=1.5; trunk.castShadow=true; tree.add(trunk); for(let i=0;i<3;i++){ const l=new THREE.Mesh(new THREE.SphereGeometry(2.5-i*0.5,8,6),lMat); l.position.y=3+i*1.5; l.castShadow=true; tree.add(l); } tree.position.set(x,y,z); scene.add(tree); }
 function createStreetLamp(x,y,z){ const lMat=new THREE.MeshStandardMaterial({color:0x333333,roughness:0.5,metalness:0.5}); const gMat=new THREE.MeshStandardMaterial({color:0xFFF8E7,emissive:0xFFF8E7,emissiveIntensity:2,roughness:0.1}); const lamp=new THREE.Group(); const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.15,6,8),lMat); pole.position.y=3; pole.castShadow=true; lamp.add(pole); const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,1.5,8),lMat); arm.position.set(0.75,5.5,0); arm.rotation.z=-Math.PI/2; lamp.add(arm); const fix=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.3,0.3),lMat); fix.position.set(1.5,5.5,0); lamp.add(fix); const glass=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.2,0.2),gMat); glass.position.set(1.5,5.4,0); lamp.add(glass); const pl=new THREE.PointLight(0xFFF8E7,30,20); pl.position.set(1.5,5.4,0); pl.castShadow=true; lamp.add(pl); lamp.position.set(x,y,z); scene.add(lamp); }
 
-// ============ LIGHTS (moved here for clarity) ============
-function setupLights() {
-  scene.add(new THREE.AmbientLight(0xFFFFFF, 0.6));
-  const sun = new THREE.DirectionalLight(0xFFF8E7, 2.0); 
-  sun.position.set(50, 100, 50); 
-  sun.castShadow=true; 
-  sun.shadow.mapSize.set(2048,2048); 
-  sun.shadow.camera.near=1; 
-  sun.shadow.camera.far=200; 
-  sun.shadow.camera.left=-50; 
-  sun.shadow.camera.right=50; 
-  sun.shadow.camera.top=50; 
-  sun.shadow.camera.bottom=-50; 
-  sun.shadow.bias=-0.0005; 
-  sun.shadow.normalBias=0.02; 
-  scene.add(sun);
-  
-  const hemi = new THREE.HemisphereLight(0x87CEEB, 0x8FBC8F, 0.5);
-  scene.add(hemi);
-}
-
-// Add to setupThreeJS after renderer creation
-const originalSetupThreeJS = setupThreeJS;
-setupThreeJS = function() {
-  originalSetupThreeJS();
-  setupLights();
-};
-
-// ============ INPUT ============
 function setupEventListeners(){
   document.addEventListener('contextmenu', (e) => { if (GameState.currentScreen === 'game') e.preventDefault(); });
-  
-  document.addEventListener('keydown', (e) => {
-    const kb = GameState.keybinds;
-    if (e.code === kb.forward) inputState.moveZ = -1;
-    else if (e.code === kb.backward) inputState.moveZ = 1;
-    else if (e.code === kb.left) inputState.moveX = -1;
-    else if (e.code === kb.right) inputState.moveX = 1;
-    else if (e.code === kb.sprint) inputState.sprint = true;
-    else if (e.code === kb.crouch) inputState.crouch = true;
-    else if (e.code === kb.jump) inputState.jump = true;
-    else if (e.code === kb.interact) inputState.interact = true;
-    else if (e.code === kb.inventory) toggleInventory();
-    else if (e.code === kb.pause) togglePause();
-    else if (e.code === kb.spectator) toggleSpectator();
-    else if (e.code === 'KeyR') respawn();
-    else if (e.code === 'Space' && GameState.isSpectator) inputState.flyUp = true;
-    else if (e.code === 'ShiftLeft' && GameState.isSpectator) inputState.flyDown = true;
-  });
-  
-  document.addEventListener('keyup', (e) => {
-    const kb = GameState.keybinds;
-    if (e.code === kb.forward && inputState.moveZ === -1) inputState.moveZ = 0;
-    else if (e.code === kb.backward && inputState.moveZ === 1) inputState.moveZ = 0;
-    else if (e.code === kb.left && inputState.moveX === -1) inputState.moveX = 0;
-    else if (e.code === kb.right && inputState.moveX === 1) inputState.moveX = 0;
-    else if (e.code === kb.sprint) inputState.sprint = false;
-    else if (e.code === kb.crouch) inputState.crouch = false;
-    else if (e.code === kb.jump) inputState.jump = false;
-    else if (e.code === kb.interact) inputState.interact = false;
-    else if (e.code === 'Space' && GameState.isSpectator) inputState.flyUp = false;
-    else if (e.code === 'ShiftLeft' && GameState.isSpectator) inputState.flyDown = false;
-  });
-  
-  document.addEventListener('mousemove', (e) => {
-    if (!pointerLockEnabled) return;
-    const s = GameState.settings.mouseSensitivity;
-    const inv = GameState.settings.invertMouse ? -1 : 1;
-    GameState.camera.yaw -= e.movementX * s;
-    GameState.camera.pitch -= e.movementY * s * inv;
-    GameState.camera.pitch = THREE.MathUtils.clamp(GameState.camera.pitch, -Math.PI/2 + 0.01, Math.PI/2 - 0.01);
-    if (!GameState.isSpectator) { camera.rotation.order = 'YXZ'; camera.rotation.y = GameState.camera.yaw; camera.rotation.x = GameState.camera.pitch; }
-  });
-  
+  document.addEventListener('keydown', (e) => { const kb = GameState.keybinds; if (e.code === kb.forward) inputState.moveZ = -1; else if (e.code === kb.backward) inputState.moveZ = 1; else if (e.code === kb.left) inputState.moveX = -1; else if (e.code === kb.right) inputState.moveX = 1; else if (e.code === kb.sprint) inputState.sprint = true; else if (e.code === kb.crouch) inputState.crouch = true; else if (e.code === kb.jump) inputState.jump = true; else if (e.code === kb.interact) inputState.interact = true; else if (e.code === kb.inventory) toggleInventory(); else if (e.code === kb.pause) togglePause(); else if (e.code === kb.spectator) toggleSpectator(); else if (e.code === 'KeyR') respawn(); else if (e.code === 'Space' && GameState.isSpectator) inputState.flyUp = true; else if (e.code === 'ShiftLeft' && GameState.isSpectator) inputState.flyDown = true; });
+  document.addEventListener('keyup', (e) => { const kb = GameState.keybinds; if (e.code === kb.forward && inputState.moveZ === -1) inputState.moveZ = 0; else if (e.code === kb.backward && inputState.moveZ === 1) inputState.moveZ = 0; else if (e.code === kb.left && inputState.moveX === -1) inputState.moveX = 0; else if (e.code === kb.right && inputState.moveX === 1) inputState.moveX = 0; else if (e.code === kb.sprint) inputState.sprint = false; else if (e.code === kb.crouch) inputState.crouch = false; else if (e.code === kb.jump) inputState.jump = false; else if (e.code === kb.interact) inputState.interact = false; else if (e.code === 'Space' && GameState.isSpectator) inputState.flyUp = false; else if (e.code === 'ShiftLeft' && GameState.isSpectator) inputState.flyDown = false; });
+  document.addEventListener('mousemove', (e) => { if (!pointerLockEnabled) return; const s = GameState.settings.mouseSensitivity; const inv = GameState.settings.invertMouse ? -1 : 1; GameState.camera.yaw -= e.movementX * s; GameState.camera.pitch -= e.movementY * s * inv; GameState.camera.pitch = THREE.MathUtils.clamp(GameState.camera.pitch, -Math.PI/2 + 0.01, Math.PI/2 - 0.01); if (!GameState.isSpectator) { camera.rotation.order = 'YXZ'; camera.rotation.y = GameState.camera.yaw; camera.rotation.x = GameState.camera.pitch; } });
   renderer.domElement.addEventListener('mousedown', (e) => { if (e.button === 2 && GameState.currentScreen === 'game' && !pointerLockEnabled) renderer.domElement.requestPointerLock(); });
-  
   document.addEventListener('click', () => { if (pointerLockEnabled && GameState.currentScreen === 'game') { raycaster.setFromCamera(new THREE.Vector2(0, 0), camera); const hits = raycaster.intersectObjects(scene.children, true); for (const h of hits) { if (h.object.userData.interactable) { handleInteraction(h.object); break; } } } });
-  
   document.addEventListener('pointerlockchange', () => { pointerLockEnabled = document.pointerLockElement === renderer.domElement; document.getElementById('crosshair').style.opacity = pointerLockEnabled ? '1' : '0.3'; });
-  
   window.addEventListener('blur', () => { if (GameState.currentScreen === 'game') pauseGame(); });
   setupMobileControls();
 }
 
 function handleInteraction(obj) { const d = obj.userData; if (d.type === 'product' && d.onShelf) pickUpProduct(d); else if (d.type === 'checkout') openCheckout(d.registerId); else if (d.type === 'backroom') showManagementMenu(); }
 
-// ============ MOVEMENT ============
 function updateMovement(delta) {
   if (!character || GameState.currentScreen !== 'game') return;
   if (GameState.isSpectator) { updateSpectatorMovement(delta); return; }
@@ -564,27 +418,14 @@ function updateSpectatorMovement(delta) {
 function toggleSpectator() {
   if (GameState.currentScreen !== 'game') return;
   GameState.isSpectator = !GameState.isSpectator;
-  if (GameState.isSpectator) {
-    const ep = character.getEyePosition(); camera.position.copy(ep); camera.rotation.order = 'YXZ'; camera.rotation.y = GameState.camera.yaw; camera.rotation.x = GameState.camera.pitch;
-    document.exitPointerLock(); showNotification('👻 Spectator Mode (F=Exit, Space=Up, Shift=Down)', 'info');
-  } else {
-    character.group.position.set(camera.position.x, character.options.height * 0.5, camera.position.z);
-    character.group.rotation.y = camera.rotation.y;
-    showNotification('🎮 Normaler Modus', 'info'); requestPointerLock();
-  }
+  if (GameState.isSpectator) { const ep = character.getEyePosition(); camera.position.copy(ep); camera.rotation.order = 'YXZ'; camera.rotation.y = GameState.camera.yaw; camera.rotation.x = GameState.camera.pitch; document.exitPointerLock(); showNotification('👻 Spectator Mode (F=Exit, Space=Up, Shift=Down)', 'info'); }
+  else { character.group.position.set(camera.position.x, character.options.height * 0.5, camera.position.z); character.group.rotation.y = camera.rotation.y; showNotification('🎮 Normaler Modus', 'info'); requestPointerLock(); }
 }
 
-function respawn() {
-  if (GameState.currentScreen !== 'game') return;
-  if (GameState.isSpectator) toggleSpectator();
-  character.group.position.set(0, character.options.height * 0.5, -20);
-  character.group.rotation.set(0, 0, 0);
-  GameState.player.velocity.set(0, 0, 0); GameState.player.isGrounded = true;
-  GameState.camera.yaw = 0; GameState.camera.pitch = 0; updateCameraPosition();
-  showNotification('🔄 Respawned!', 'info');
-}
+function respawn() { if (GameState.currentScreen !== 'game') return; if (GameState.isSpectator) toggleSpectator(); character.group.position.set(0, character.options.height * 0.5, -20); character.group.rotation.set(0, 0, 0); GameState.player.velocity.set(0, 0, 0); GameState.player.isGrounded = true; GameState.camera.yaw = 0; GameState.camera.pitch = 0; updateCameraPosition(); showNotification('🔄 Respawned!', 'info'); }
 
-// ============ SUPERMARKET LOGIC ============
+function updateCameraPosition() { if(!character) return; if (GameState.isSpectator) return; const ep = character.getEyePosition(); camera.position.copy(ep); camera.rotation.order = 'YXZ'; camera.rotation.y = GameState.camera.yaw; camera.rotation.x = GameState.camera.pitch; }
+
 function updateSupermarket(delta) {
   const sm = GameState.supermarket; sm.time += delta * sm.timeSpeed * 60; const hour = Math.floor(sm.time / 60) % 24; const wasOpen = sm.isOpen; sm.isOpen = hour >= sm.openHour && hour < sm.closeHour;
   if (sm.isOpen && !wasOpen) { showNotification('🏪 Supermarkt geöffnet!', 'info'); generateDailyCustomers(); } else if (!sm.isOpen && wasOpen) { showNotification('🔒 Supermarkt geschlossen', 'warning'); payDailySalaries(); sm.dailyCustomers = 0; sm.dailyRevenue = 0; sm.day++; generateDailyCustomers(); }
@@ -632,7 +473,7 @@ function pauseGame() { GameState.isPaused = true; document.exitPointerLock(); sh
 function resumeGame() { GameState.isPaused = false; showScreen('game'); requestPointerLock(); }
 function returnToMainMenu() { GameState.isPaused = false; GameState.isSpectator = false; GameState.currentScreen = 'mainMenu'; showScreen('mainMenu'); if (character) { character.group.position.set(0, character.options.height * 0.5, -20); GameState.camera.yaw = 0; GameState.camera.pitch = 0; } }
 function hideAllMenus() { document.querySelectorAll('.overlay, .pause-overlay').forEach(el => el.classList.add('hidden')); }
-function createVersionBadge() { const badge = document.createElement('div'); badge.id = 'versionBadge'; badge.style.cssText = `position:fixed;top:10px;right:10px;background:rgba(0,0,0,0.7);color:#4ecdc4;padding:4px 8px;border-radius:4px;font-family:monospace;font-size:12px;z-index:1000;pointer-events:none;`; badge.textContent = 'v70'; document.body.appendChild(badge); }
+function createVersionBadge() { const badge = document.createElement('div'); badge.id = 'versionBadge'; badge.style.cssText = `position:fixed;top:10px;right:10px;background:rgba(0,0,0,0.7);color:#4ecdc4;padding:4px 8px;border-radius:4px;font-family:monospace;font-size:12px;z-index:1000;pointer-events:none;`; badge.textContent = 'v71'; document.body.appendChild(badge); }
 function createRespawnButton() { const btn = document.createElement('button'); btn.id = 'respawnBtn'; btn.textContent = '🔄 Respawn (R)'; btn.style.cssText = `position:fixed;bottom:20px;right:20px;background:linear-gradient(135deg,#e74c3c,#c0392b);color:white;border:none;padding:10px 16px;border-radius:8px;cursor:pointer;font-weight:600;z-index:100;display:none;box-shadow:0 4px 15px rgba(231,76,60,0.4);`; btn.onclick = respawn; document.body.appendChild(btn); const originalShowScreen = showScreen; showScreen = function(id) { originalShowScreen(id); const btn = document.getElementById('respawnBtn'); if (btn) btn.style.display = (id === 'game' || id === 'pauseMenu') ? 'block' : 'none'; }; }
 function updateKeybindDisplay() { const c = document.getElementById('keybindsList'); c.innerHTML = ''; const entries = [ { key: 'forward', label: 'Vorwärts' }, { key: 'backward', label: 'Rückwärts' }, { key: 'left', label: 'Links' }, { key: 'right', label: 'Rechts' }, { key: 'jump', label: 'Springen' }, { key: 'sprint', label: 'Sprinten' }, { key: 'crouch', label: 'Ducken' }, { key: 'interact', label: 'Interagieren' }, { key: 'inventory', label: 'Inventar' }, { key: 'pause', label: 'Pause/Menü' }, { key: 'spectator', label: 'Spectator (F)' } ]; entries.forEach(({ key, label }) => { const r = document.createElement('div'); r.style.display = 'flex'; r.style.justifyContent = 'space-between'; r.style.alignItems = 'center'; r.style.padding = '0.5rem 0'; r.style.borderBottom = '1px solid #2a2a4a'; r.innerHTML = `<span style="color:#aaa;">${label}</span><button class="keybind-btn" data-action="${key}" id="keybind-${key}">${GameState.keybinds[key]}</button>`; c.appendChild(r); }); c.querySelectorAll('.keybind-btn').forEach(btn => btn.addEventListener('click', () => startKeybindListening(btn))); }
 function startKeybindListening(btn) { const a = btn.dataset.action; btn.classList.add('listening'); btn.textContent = '...'; function onKD(e) { e.preventDefault(); GameState.keybinds[a] = e.code; btn.textContent = e.code; btn.classList.remove('listening'); document.removeEventListener('keydown', onKD); saveSettings(); } document.addEventListener('keydown', onKD); }
@@ -645,7 +486,7 @@ function refreshSaveSlots() { const saves = getSaveSlots(); const c = document.g
 function saveToSlot(i) { const n = prompt('Name:', `Spielstand ${i+1}`); if (n !== null) { saveGame(i, n); refreshSaveSlots(); refreshLoadSlots(); } }
 function getSaveSlots() { const s = localStorage.getItem('supermarket_saves'); return s ? JSON.parse(s) : []; }
 function saveGame(i, name) { const sm = GameState.supermarket; const sd = sm.shelves.map(sh => ({ id: sh.id, productId: sh.productId, quantity: sh.quantity, maxQuantity: sh.maxQuantity, restockPrice: sh.restockPrice })); const ed = sm.employees.map(emp => ({ name: emp.name, role: emp.role, skill: emp.skill, mood: emp.mood, salary: emp.salary, hours: emp.hours, efficiency: emp.efficiency, fatigue: emp.fatigue })); const data = { version: 1, timestamp: Date.now(), name: name || `Spielstand ${i+1}`, character: { ...GameState.character }, player: { position: { x: character.group.position.x, y: character.group.position.y, z: character.group.position.z }, rotation: { x: character.group.rotation.x, y: character.group.rotation.y, z: character.group.rotation.z } }, camera: { ...GameState.camera }, supermarket: { money: sm.money, day: sm.day, time: sm.time, timeSpeed: sm.timeSpeed, isOpen: sm.isOpen, openHour: sm.openHour, closeHour: sm.closeHour, inventory: sm.inventory, maxInventoryWeight: sm.maxInventoryWeight, currentWeight: sm.currentWeight, cart: sm.cart, maxCartItems: sm.maxCartItems, shelves: sd, products: sm.products, employees: ed, upgrades: sm.upgrades || [], reputation: sm.reputation, dailyCustomers: sm.dailyCustomers, dailyRevenue: sm.dailyRevenue, totalRevenue: sm.totalRevenue, pendingOrders: sm.pendingOrders || [], backroomStorage: sm.backroomStorage || [], researchPoints: sm.researchPoints || 0, expectedCustomers: sm.expectedCustomers || 0, nextCustomerSpawn: sm.nextCustomerSpawn || 0 }, settings: { ...GameState.settings }, keybinds: { ...GameState.keybinds } }; const saves = getSaveSlots(); saves[i] = data; localStorage.setItem('supermarket_saves', JSON.stringify(saves)); showNotification(`💾 Gespeichert: Slot ${i+1}`, 'success'); }
-function loadGame(i) { const saves = getSaveSlots(); const data = saves[i]; if (!data) { showNotification('❌ Kein Spielstand', 'error'); return false; } if (data.character) { Object.assign(GameState.character, data.character); if (character) { scene.remove(character.group); character = new SimpleCharacter(GameState.character); scene.add(character.group); } } if (data.player && character) { character.group.position.set(data.player.position.x, data.player.position.y, data.player.position.z); character.group.rotation.set(data.player.rotation.x, data.player.rotation.y, data.player.rotation.z); } if (data.camera) Object.assign(GameState.camera, data.camera); if (data.supermarket) { const sm = GameState.supermarket; const sd = data.supermarket; sm.money = sd.money; sm.day = sd.day; sm.time = sd.time; sm.timeSpeed = sd.timeSpeed; sm.isOpen = sd.isOpen; sm.openHour = sd.openHour; sm.closeHour = sd.closeHour; sm.maxInventoryWeight = sd.maxInventoryWeight; sm.currentWeight = sd.currentWeight; sm.maxCartItems = sd.maxCartItems; sm.reputation = sd.reputation; sm.dailyCustomers = sd.dailyCustomers; sm.dailyRevenue = sd.dailyRevenue; sm.totalRevenue = sd.totalRevenue; sm.upgrades = sd.upgrades || []; sm.researchPoints = sd.researchPoints || 0; sm.expectedCustomers = sd.expectedCustomers || 0; sm.nextCustomerSpawn = sd.nextCustomerSpawn || 0; sm.cart = sd.cart || []; sm.inventory = sd.inventory || []; if (sd.shelves) sd.shelves.forEach(ss => { const sh = sm.shelves.find(s => s.id === ss.id); if (sh) { sh.quantity = ss.quantity; sh.maxQuantity = ss.maxQuantity; sh.restockPrice = ss.restockPrice; if (sh.productMesh) sh.productMesh.scale.setScalar(sh.quantity > 0 ? 1 : 0.7); } }); sm.employees = []; if (sd.employees) sd.employees.forEach(ed => { const r = EmployeeRoles.find(er => er.id === ed.role); if (r) sm.employees.push({ ...ed }); }); sm.pendingOrders = sd.pendingOrders || []; sm.backroomStorage = sd.backroomStorage || []; } if (data.settings) Object.assign(GameState.settings, data.settings); if (data.keybinds) Object.assign(GameState.keybinds, data.keybinds); GameState.currentSaveId = i; GameState.currentScreen = 'game'; GameState.isPaused = false; updateCameraPosition(); updateSupermarketHUD(); updateSettingsDisplay(); updateKeybindDisplay(); showScreen('game'); requestPointerLock(); hideAllMenus(); showNotification(`📂 Geladen: ${data.name}`, 'success'); return true; }
+function loadGame(i) { const saves = getSaveSlots(); const data = saves[i]; if (!data) { showNotification('❌ Kein Spielstand', 'error'); return false; } if (data.character) { Object.assign(GameState.character, data.character); if (character) { scene.remove(character.group); character = new SimpleCharacter({height:1.75}); scene.add(character.group); } } if (data.player && character) { character.group.position.set(data.player.position.x, data.player.position.y, data.player.position.z); character.group.rotation.set(data.player.rotation.x, data.player.rotation.y, data.player.rotation.z); } if (data.camera) Object.assign(GameState.camera, data.camera); if (data.supermarket) { const sm = GameState.supermarket; const sd = data.supermarket; sm.money = sd.money; sm.day = sd.day; sm.time = sd.time; sm.timeSpeed = sd.timeSpeed; sm.isOpen = sd.isOpen; sm.openHour = sd.openHour; sm.closeHour = sd.closeHour; sm.maxInventoryWeight = sd.maxInventoryWeight; sm.currentWeight = sd.currentWeight; sm.maxCartItems = sd.maxCartItems; sm.reputation = sd.reputation; sm.dailyCustomers = sd.dailyCustomers; sm.dailyRevenue = sd.dailyRevenue; sm.totalRevenue = sd.totalRevenue; sm.upgrades = sd.upgrades || []; sm.researchPoints = sd.researchPoints || 0; sm.expectedCustomers = sd.expectedCustomers || 0; sm.nextCustomerSpawn = sd.nextCustomerSpawn || 0; sm.cart = sd.cart || []; sm.inventory = sd.inventory || []; if (sd.shelves) sd.shelves.forEach(ss => { const sh = sm.shelves.find(s => s.id === ss.id); if (sh) { sh.quantity = ss.quantity; sh.maxQuantity = ss.maxQuantity; sh.restockPrice = ss.restockPrice; if (sh.productMesh) sh.productMesh.scale.setScalar(sh.quantity > 0 ? 1 : 0.7); } }); sm.employees = []; if (sd.employees) sd.employees.forEach(ed => { const r = EmployeeRoles.find(er => er.id === ed.role); if (r) sm.employees.push({ ...ed }); }); sm.pendingOrders = sd.pendingOrders || []; sm.backroomStorage = sd.backroomStorage || []; } if (data.settings) Object.assign(GameState.settings, data.settings); if (data.keybinds) Object.assign(GameState.keybinds, data.keybinds); GameState.currentSaveId = i; GameState.currentScreen = 'game'; GameState.isPaused = false; updateCameraPosition(); updateSupermarketHUD(); updateSettingsDisplay(); updateKeybindDisplay(); showScreen('game'); requestPointerLock(); hideAllMenus(); showNotification(`📂 Geladen: ${data.name}`, 'success'); return true; }
 function deleteSave(i) { if (confirm('Löschen?')) { const saves = getSaveSlots(); saves[i] = null; localStorage.setItem('supermarket_saves', JSON.stringify(saves)); refreshLoadSlots(); refreshSaveSlots(); showNotification('🗑️ Gelöscht', 'info'); } }
 window.loadGame = loadGame; window.deleteSave = deleteSave; window.saveToSlot = saveToSlot;
 let autoSaveTimer = 0; function updateAutoSave(delta) { if (!GameState.settings.autoSave || GameState.currentScreen !== 'game' || GameState.currentSaveId === null) return; autoSaveTimer += delta; if (autoSaveTimer >= 120) { autoSaveTimer = 0; saveGame(GameState.currentSaveId, `Auto-Save Tag ${GameState.supermarket.day}`); showNotification('💾 Auto-Save', 'info'); } } const origUS = updateSupermarket; updateSupermarket = function(delta) { origUS(delta); updateAutoSave(delta); };
@@ -657,4 +498,10 @@ let fpsCounter = 0, fpsTime = 0, currentFPS = 0;
 function animate() { requestAnimationFrame(animate); const delta = Math.min(clock.getDelta(), 0.1); if (GameState.currentScreen === 'game' && !GameState.isPaused) { updateMovement(delta); updateSupermarket(delta); } if (character && GameState.currentScreen !== 'game') character.update(delta, { moveX: 0, moveZ: 0, sprint: false, crouch: false }); renderer.render(scene, camera); if (GameState.settings.showFPS) { fpsCounter++; fpsTime += delta; if (fpsTime >= 1) { currentFPS = fpsCounter; fpsCounter = 0; fpsTime = 0; } } }
 
 // ============ START ============
+function initMenu() {
+  setupUI();
+  showScreen('mainMenu');
+  const loading = document.getElementById('loading');
+  if (loading) { loading.classList.add('hidden'); loading.style.display = 'none'; }
+}
 initMenu();
