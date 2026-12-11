@@ -1,7 +1,7 @@
-// Supermarkt Simulator - v68: Fixed spawn, lighting, camera, controls, spectator mode
+// Supermarkt Simulator - v69: Fixed async loading with rotating spinner
 import * as THREE from 'three';
 
-const VERSION = 'v68';
+const VERSION = 'v69';
 
 const GameState = {
   currentScreen: 'mainMenu',
@@ -168,21 +168,85 @@ function initMenu() {
   if (loading) { loading.classList.add('hidden'); loading.style.display = 'none'; }
 }
 
-function startNewGame() {
+async function startNewGame() {
   GameState.currentScreen = 'game'; GameState.isPaused = false; GameState.isSpectator = false; GameState.currentSaveId = null;
   GameState.player.position.set(0,0,0); GameState.player.velocity.set(0,0,0);
   GameState.camera.yaw = 0; GameState.camera.pitch = 0; GameState.camera.distance = 5;
   showScreen('game'); hideAllMenus();
-  initGameSync();
+  
+  // Show loading screen and initialize async
+  await initGameAsync();
 }
 
-function initGameSync() {
-  setupThreeJS();
-  createCharacter();
-  createEnvironment();
-  setupEventListeners();
-  updateCameraPosition();
-  animate();
+async function initGameAsync() {
+  // Show loading screen
+  const loading = document.getElementById('loading');
+  if (loading) { loading.classList.remove('hidden'); loading.style.display = 'flex'; }
+  
+  // Reset loading UI
+  const progress = document.getElementById('loadProgress');
+  const percentText = document.getElementById('loadPercent');
+  const stageText = document.getElementById('loadStage');
+  const spinner = document.getElementById('loadSpinner');
+  
+  if (progress) progress.style.width = '0%';
+  if (percentText) percentText.textContent = '0%';
+  if (stageText) stageText.textContent = 'Initialisiere...';
+  if (spinner) spinner.style.display = 'block';
+  
+  // Allow UI to update
+  await new Promise(r => setTimeout(r, 50));
+  
+  try {
+    // Stage 1: Three.js
+    updateLoadingStage('Three.js initialisieren...', 10);
+    await new Promise(r => setTimeout(r, 10));
+    setupThreeJS();
+    
+    // Stage 2: Character
+    updateLoadingStage('Charakter erstellen...', 30);
+    await new Promise(r => setTimeout(r, 10));
+    createCharacter();
+    
+    // Stage 3: Environment
+    updateLoadingStage('Supermarkt bauen...', 60);
+    await new Promise(r => setTimeout(r, 10));
+    createEnvironment();
+    
+    // Stage 4: Final
+    updateLoadingStage('Fast fertig...', 90);
+    await new Promise(r => setTimeout(r, 10));
+    
+    setupEventListeners();
+    updateCameraPosition();
+    
+    // Done
+    updateLoadingStage('Fertig!', 100);
+    if (progress) progress.style.width = '100%';
+    if (percentText) percentText.textContent = '100%';
+    if (stageText) stageText.textContent = 'Fertig!';
+    
+    await new Promise(r => setTimeout(r, 300));
+    
+    // Hide loading
+    if (loading) { loading.classList.add('hidden'); loading.style.display = 'none'; }
+    
+    animate();
+    
+  } catch (e) {
+    console.error('Loading failed:', e);
+    if (loading) { loading.classList.add('hidden'); loading.style.display = 'none'; }
+    showNotification('Fehler beim Laden: ' + e.message, 'error');
+  }
+}
+
+function updateLoadingStage(text, percent) {
+  const progress = document.getElementById('loadProgress');
+  const percentText = document.getElementById('loadPercent');
+  const stageText = document.getElementById('loadStage');
+  if (stageText) stageText.textContent = text;
+  if (percentText) percentText.textContent = percent + '%';
+  if (progress) progress.style.width = percent + '%';
 }
 
 function setupThreeJS() {
@@ -202,7 +266,6 @@ function setupThreeJS() {
   renderer.physicallyCorrectLights = true;
   container.appendChild(renderer.domElement);
   
-  // Better lighting
   scene.add(new THREE.AmbientLight(0xFFFFFF, 0.6));
   const sun = new THREE.DirectionalLight(0xFFF8E7, 2.0); 
   sun.position.set(50, 100, 50); 
@@ -230,17 +293,11 @@ function onResize(){ camera.aspect = window.innerWidth/window.innerHeight; camer
 function createCharacter() { 
   character = new RealisticCharacter(GameState.character); 
   scene.add(character.group); 
-  // Spawn at entrance (outside supermarket)
   character.group.position.set(0, character.options.height * 0.5, -20);
 }
 function updateCameraPosition(){ 
   if(!character) return; 
-  if (GameState.isSpectator) {
-    // Spectator mode: free camera
-    const eyePos = new THREE.Vector3();
-    camera.getWorldDirection(eyePos);
-    return;
-  }
+  if (GameState.isSpectator) return;
   const ep = character.getEyePosition(); 
   camera.position.copy(ep); 
   camera.rotation.order = 'YXZ'; 
@@ -345,10 +402,7 @@ function createStreetLamp(x,y,z){ const lMat=new THREE.MeshStandardMaterial({col
 
 // ============ INPUT & CONTROLS ============
 function setupEventListeners(){
-  // Disable right-click context menu
-  document.addEventListener('contextmenu', (e) => {
-    if (GameState.currentScreen === 'game') e.preventDefault();
-  });
+  document.addEventListener('contextmenu', (e) => { if (GameState.currentScreen === 'game') e.preventDefault(); });
   
   document.addEventListener('keydown', (e) => {
     const kb = GameState.keybinds;
@@ -363,7 +417,7 @@ function setupEventListeners(){
     else if (e.code === kb.inventory) toggleInventory();
     else if (e.code === kb.pause) togglePause();
     else if (e.code === kb.spectator) toggleSpectator();
-    else if (e.code === 'KeyR') respawn(); // R = Respawn
+    else if (e.code === 'KeyR') respawn();
     else if (e.code === 'Space' && GameState.isSpectator) inputState.flyUp = true;
     else if (e.code === 'ShiftLeft' && GameState.isSpectator) inputState.flyDown = true;
   });
@@ -389,331 +443,96 @@ function setupEventListeners(){
     GameState.camera.yaw -= e.movementX * s;
     GameState.camera.pitch -= e.movementY * s * inv;
     GameState.camera.pitch = THREE.MathUtils.clamp(GameState.camera.pitch, -Math.PI/2 + 0.01, Math.PI/2 - 0.01);
-    
-    if (!GameState.isSpectator) {
-      camera.rotation.order = 'YXZ';
-      camera.rotation.y = GameState.camera.yaw;
-      camera.rotation.x = GameState.camera.pitch;
-    }
+    if (!GameState.isSpectator) { camera.rotation.order = 'YXZ'; camera.rotation.y = GameState.camera.yaw; camera.rotation.x = GameState.camera.pitch; }
   });
   
-  // Right-click: request pointer lock (Roblox-style)
-  renderer.domElement.addEventListener('mousedown', (e) => {
-    if (e.button === 2 && GameState.currentScreen === 'game' && !pointerLockEnabled) {
-      renderer.domElement.requestPointerLock();
-    }
-  });
+  renderer.domElement.addEventListener('mousedown', (e) => { if (e.button === 2 && GameState.currentScreen === 'game' && !pointerLockEnabled) renderer.domElement.requestPointerLock(); });
   
-  document.addEventListener('click', () => {
-    if (pointerLockEnabled && GameState.currentScreen === 'game') {
-      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-      const hits = raycaster.intersectObjects(scene.children, true);
-      for (const h of hits) {
-        if (h.object.userData.interactable) {
-          handleInteraction(h.object);
-          break;
-        }
-      }
-    }
-  });
+  document.addEventListener('click', () => { if (pointerLockEnabled && GameState.currentScreen === 'game') { raycaster.setFromCamera(new THREE.Vector2(0, 0), camera); const hits = raycaster.intersectObjects(scene.children, true); for (const h of hits) { if (h.object.userData.interactable) { handleInteraction(h.object); break; } } } });
   
-  document.addEventListener('pointerlockchange', () => {
-    pointerLockEnabled = document.pointerLockElement === renderer.domElement;
-    document.getElementById('crosshair').style.opacity = pointerLockEnabled ? '1' : '0.3';
-  });
+  document.addEventListener('pointerlockchange', () => { pointerLockEnabled = document.pointerLockElement === renderer.domElement; document.getElementById('crosshair').style.opacity = pointerLockEnabled ? '1' : '0.3'; });
   
-  window.addEventListener('blur', () => {
-    if (GameState.currentScreen === 'game') pauseGame();
-  });
-  
+  window.addEventListener('blur', () => { if (GameState.currentScreen === 'game') pauseGame(); });
   setupMobileControls();
 }
 
-function handleInteraction(obj) {
-  const d = obj.userData;
-  if (d.type === 'product' && d.onShelf) pickUpProduct(d);
-  else if (d.type === 'checkout') openCheckout(d.registerId);
-  else if (d.type === 'backroom') showManagementMenu();
-}
+function handleInteraction(obj) { const d = obj.userData; if (d.type === 'product' && d.onShelf) pickUpProduct(d); else if (d.type === 'checkout') openCheckout(d.registerId); else if (d.type === 'backroom') showManagementMenu(); }
 
 // ============ MOVEMENT & CAMERA ============
-function updateCameraPosition() {
-  if (!character) return;
-  
-  if (GameState.isSpectator) {
-    // Spectator: free flight camera
-    return;
-  }
-  
-  const ep = character.getEyePosition();
-  camera.position.copy(ep);
-  camera.rotation.order = 'YXZ';
-  camera.rotation.y = GameState.camera.yaw;
-  camera.rotation.x = GameState.camera.pitch;
-}
+function updateCameraPosition() { if(!character) return; if (GameState.isSpectator) return; const ep = character.getEyePosition(); camera.position.copy(ep); camera.rotation.order = 'YXZ'; camera.rotation.y = GameState.camera.yaw; camera.rotation.x = GameState.camera.pitch; }
 
 function updateMovement(delta) {
   if (!character || GameState.currentScreen !== 'game') return;
-  
-  if (GameState.isSpectator) {
-    updateSpectatorMovement(delta);
-    return;
-  }
-  
-  const p = GameState.player;
-  const sp = inputState.sprint ? 8 : 5;
-  const cs = 2.5;
-  const cspeed = inputState.crouch ? cs : sp;
-  
-  const fwd = new THREE.Vector3();
-  camera.getWorldDirection(fwd);
-  fwd.y = 0;
-  fwd.normalize();
-  
-  const rgt = new THREE.Vector3();
-  rgt.crossVectors(fwd, new THREE.Vector3(0, 1, 0));
-  rgt.normalize();
-  
-  const tv = new THREE.Vector3();
-  tv.addScaledVector(fwd, -inputState.moveZ);
-  tv.addScaledVector(rgt, inputState.moveX);
-  if (tv.length() > 0) tv.normalize().multiplyScalar(cspeed);
-  
-  const acc = inputState.crouch ? 15 : 25;
-  p.velocity.lerp(tv, 1 - Math.exp(-acc * delta));
-  p.velocity.y -= 30 * delta;
-  
-  if (inputState.jump && p.isGrounded && !inputState.crouch) {
-    p.velocity.y = 10;
-    p.isGrounded = false;
-  }
-  
-  const md = p.velocity.clone().multiplyScalar(delta);
-  const gy = character.options.height * 0.5;
-  
-  if (character.group.position.y + md.y <= gy) {
-    character.group.position.y = gy;
-    p.velocity.y = 0;
-    p.isGrounded = true;
-  } else {
-    character.group.position.y += md.y;
-    p.isGrounded = false;
-  }
-  
-  character.group.position.x += md.x;
-  character.group.position.z += md.z;
-  
-  if (tv.length() > 0.1) {
-    const ta = Math.atan2(tv.x, tv.z);
-    character.group.rotation.y = THREE.MathUtils.lerp(character.group.rotation.y, ta, 1 - Math.exp(-15 * delta));
-  }
-  
+  if (GameState.isSpectator) { updateSpectatorMovement(delta); return; }
+  const p = GameState.player; const sp = inputState.sprint ? 8 : 5; const cs = 2.5; const cspeed = inputState.crouch ? cs : sp;
+  const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+  const rgt = new THREE.Vector3(); rgt.crossVectors(fwd, new THREE.Vector3(0, 1, 0)); rgt.normalize();
+  const tv = new THREE.Vector3(); tv.addScaledVector(fwd, -inputState.moveZ); tv.addScaledVector(rgt, inputState.moveX); if (tv.length() > 0) tv.normalize().multiplyScalar(cspeed);
+  const acc = inputState.crouch ? 15 : 25; p.velocity.lerp(tv, 1 - Math.exp(-acc * delta)); p.velocity.y -= 30 * delta;
+  if (inputState.jump && p.isGrounded && !inputState.crouch) { p.velocity.y = 10; p.isGrounded = false; }
+  const md = p.velocity.clone().multiplyScalar(delta); const gy = character.options.height * 0.5;
+  if (character.group.position.y + md.y <= gy) { character.group.position.y = gy; p.velocity.y = 0; p.isGrounded = true; } else { character.group.position.y += md.y; p.isGrounded = false; }
+  character.group.position.x += md.x; character.group.position.z += md.z;
+  if (tv.length() > 0.1) { const ta = Math.atan2(tv.x, tv.z); character.group.rotation.y = THREE.MathUtils.lerp(character.group.rotation.y, ta, 1 - Math.exp(-15 * delta)); }
   updateCameraPosition();
-  character.update(delta, {
-    moveX: inputState.moveX,
-    moveZ: inputState.moveZ,
-    sprint: inputState.sprint,
-    crouch: inputState.crouch,
-    lookYaw: GameState.camera.yaw,
-    lookPitch: GameState.camera.pitch
-  });
+  character.update(delta, { moveX: inputState.moveX, moveZ: inputState.moveZ, sprint: inputState.sprint, crouch: inputState.crouch, lookYaw: GameState.camera.yaw, lookPitch: GameState.camera.pitch });
 }
 
 function updateSpectatorMovement(delta) {
   const speed = inputState.sprint ? 50 : 15;
-  const dir = new THREE.Vector3();
-  
-  camera.getWorldDirection(dir);
-  dir.y = 0;
-  dir.normalize();
-  
-  const right = new THREE.Vector3();
-  right.crossVectors(dir, new THREE.Vector3(0, 1, 0));
-  
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir); dir.y = 0; dir.normalize();
+  const right = new THREE.Vector3(); right.crossVectors(dir, new THREE.Vector3(0, 1, 0));
   const move = new THREE.Vector3();
   if (inputState.moveZ !== 0) move.addScaledVector(dir, -inputState.moveZ);
   if (inputState.moveX !== 0) move.addScaledVector(right, inputState.moveX);
   if (inputState.flyUp) move.y += 1;
   if (inputState.flyDown) move.y -= 1;
-  
-  if (move.length() > 0) {
-    move.normalize().multiplyScalar(speed * delta);
-    camera.position.add(move);
-  }
-  
-  // Update yaw/pitch from camera rotation
-  const euler = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
-  GameState.camera.yaw = euler.y;
-  GameState.camera.pitch = euler.x;
+  if (move.length() > 0) { move.normalize().multiplyScalar(speed * delta); camera.position.add(move); }
+  const euler = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); GameState.camera.yaw = euler.y; GameState.camera.pitch = euler.x;
 }
 
 function toggleSpectator() {
   if (GameState.currentScreen !== 'game') return;
   GameState.isSpectator = !GameState.isSpectator;
-  
   if (GameState.isSpectator) {
-    // Enter spectator: position camera at player, unlock
-    const ep = character.getEyePosition();
-    camera.position.copy(ep);
-    camera.rotation.order = 'YXZ';
-    camera.rotation.y = GameState.camera.yaw;
-    camera.rotation.x = GameState.camera.pitch;
-    document.exitPointerLock();
-    showNotification('👻 Spectator Mode (F zum Verlassen, Shift=Runter, Space=Hoch)', 'info');
+    const ep = character.getEyePosition(); camera.position.copy(ep); camera.rotation.order = 'YXZ'; camera.rotation.y = GameState.camera.yaw; camera.rotation.x = GameState.camera.pitch;
+    document.exitPointerLock(); showNotification('👻 Spectator Mode (F=Exit, Space=Up, Shift=Down)', 'info');
   } else {
-    // Exit spectator: snap player to camera, re-lock
     character.group.position.set(camera.position.x, character.options.height * 0.5, camera.position.z);
     character.group.rotation.y = camera.rotation.y;
-    showNotification('🎮 Normaler Modus', 'info');
-    requestPointerLock();
+    showNotification('🎮 Normaler Modus', 'info'); requestPointerLock();
   }
 }
 
 function respawn() {
   if (GameState.currentScreen !== 'game') return;
   if (GameState.isSpectator) toggleSpectator();
-  
-  // Reset to spawn position (outside entrance)
   character.group.position.set(0, character.options.height * 0.5, -20);
   character.group.rotation.set(0, 0, 0);
-  GameState.player.velocity.set(0, 0, 0);
-  GameState.player.isGrounded = true;
-  GameState.camera.yaw = 0;
-  GameState.camera.pitch = 0;
-  updateCameraPosition();
+  GameState.player.velocity.set(0, 0, 0); GameState.player.isGrounded = true;
+  GameState.camera.yaw = 0; GameState.camera.pitch = 0; updateCameraPosition();
   showNotification('🔄 Respawned!', 'info');
 }
 
 // ============ SUPERMARKET LOGIC ============
 function updateSupermarket(delta) {
-  const sm = GameState.supermarket;
-  sm.time += delta * sm.timeSpeed * 60;
-  const hour = Math.floor(sm.time / 60) % 24;
-  const wasOpen = sm.isOpen;
-  sm.isOpen = hour >= sm.openHour && hour < sm.closeHour;
-  
-  if (sm.isOpen && !wasOpen) { showNotification('🏪 Supermarkt geöffnet!', 'info'); generateDailyCustomers(); }
-  else if (!sm.isOpen && wasOpen) { showNotification('🔒 Supermarkt geschlossen', 'warning'); payDailySalaries(); sm.dailyCustomers = 0; sm.dailyRevenue = 0; sm.day++; generateDailyCustomers(); }
-  
+  const sm = GameState.supermarket; sm.time += delta * sm.timeSpeed * 60; const hour = Math.floor(sm.time / 60) % 24; const wasOpen = sm.isOpen; sm.isOpen = hour >= sm.openHour && hour < sm.closeHour;
+  if (sm.isOpen && !wasOpen) { showNotification('🏪 Supermarkt geöffnet!', 'info'); generateDailyCustomers(); } else if (!sm.isOpen && wasOpen) { showNotification('🔒 Supermarkt geschlossen', 'warning'); payDailySalaries(); sm.dailyCustomers = 0; sm.dailyRevenue = 0; sm.day++; generateDailyCustomers(); }
   if (sm.pendingOrders) sm.pendingOrders.forEach(o => { if (!o.delivered && o.arrivalTime <= sm.time) { const p = ProductById[o.productId]; showNotification(`🚚 Lieferung: ${o.quantity}x ${p.name}`, 'info'); setTimeout(() => { if (!o.delivered) unloadDeliveryAuto(o); }, 30000); } });
-  
-  sm.employees.forEach(e => {
-    const h = Math.floor(sm.time / 60) % 24;
-    const wh = h >= 8 && h < 22;
-    if (wh && sm.isOpen) { e.fatigue = Math.min(100, e.fatigue + delta * 2); e.efficiency = Math.max(0.3, 1 - e.fatigue / 150); }
-    else { e.fatigue = Math.max(0, e.fatigue - delta * 5); e.efficiency = Math.min(1, e.efficiency + delta * 0.5); }
-    if (e.fatigue > 80) e.mood = Math.max(0, e.mood - delta * 5);
-    else if (e.fatigue < 30) e.mood = Math.min(100, e.mood + delta * 2);
-    if (e.role === 'stocker' && wh && sm.isOpen && Math.random() < delta * e.efficiency * 0.1) autoRestock(e);
-    if (e.role === 'cleaner' && wh && sm.isOpen && Math.random() < delta * 0.05) sm.reputation = Math.min(100, sm.reputation + 0.1);
-  });
-  
-  if (sm.nextCustomerSpawn !== undefined) {
-    sm.nextCustomerSpawn -= delta;
-    if (sm.nextCustomerSpawn <= 0 && sm.dailyCustomers < (sm.expectedCustomers || 30)) {
-      sm.nextCustomerSpawn = 30 + Math.random() * 60;
-      sm.dailyCustomers++;
-      simulateCustomerPurchase();
-    }
-  }
-  
-  if (Math.random() < delta * 0.001) sm.shelves.forEach(s => {
-    const p = ProductById[s.productId];
-    if (p && p.perishable && s.quantity > 0 && Math.random() < 0.01) {
-      const sp = Math.ceil(s.quantity * 0.1);
-      s.quantity = Math.max(0, s.quantity - sp);
-      sm.money -= p.buyPrice * sp;
-      showNotification(`🗑️ ${sp}x ${p.name} verdorben!`, 'warning');
-    }
-  });
-  
+  sm.employees.forEach(e => { const h = Math.floor(sm.time / 60) % 24; const wh = h >= 8 && h < 22; if (wh && sm.isOpen) { e.fatigue = Math.min(100, e.fatigue + delta * 2); e.efficiency = Math.max(0.3, 1 - e.fatigue / 150); } else { e.fatigue = Math.max(0, e.fatigue - delta * 5); e.efficiency = Math.min(1, e.efficiency + delta * 0.5); } if (e.fatigue > 80) e.mood = Math.max(0, e.mood - delta * 5); else if (e.fatigue < 30) e.mood = Math.min(100, e.mood + delta * 2); if (e.role === 'stocker' && wh && sm.isOpen && Math.random() < delta * e.efficiency * 0.1) autoRestock(e); if (e.role === 'cleaner' && wh && sm.isOpen && Math.random() < delta * 0.05) sm.reputation = Math.min(100, sm.reputation + 0.1); });
+  if (sm.nextCustomerSpawn !== undefined) { sm.nextCustomerSpawn -= delta; if (sm.nextCustomerSpawn <= 0 && sm.dailyCustomers < (sm.expectedCustomers || 30)) { sm.nextCustomerSpawn = 30 + Math.random() * 60; sm.dailyCustomers++; simulateCustomerPurchase(); } }
+  if (Math.random() < delta * 0.001) sm.shelves.forEach(s => { const p = ProductById[s.productId]; if (p && p.perishable && s.quantity > 0 && Math.random() < 0.01) { const sp = Math.ceil(s.quantity * 0.1); s.quantity = Math.max(0, s.quantity - sp); sm.money -= p.buyPrice * sp; showNotification(`🗑️ ${sp}x ${p.name} verdorben!`, 'warning'); } });
   updateSupermarketHUD();
 }
-
-function generateDailyCustomers() {
-  const sm = GameState.supermarket;
-  sm.expectedCustomers = Math.floor(20 + sm.reputation * 0.5 + Math.random() * 10);
-  if (sm.upgrades) {
-    if (sm.upgrades.includes('local_ads')) sm.expectedCustomers += 5;
-    if (sm.upgrades.includes('loyalty_card')) sm.expectedCustomers = Math.floor(sm.expectedCustomers * 1.2);
-  }
-}
-
-function simulateCustomerPurchase() {
-  const sm = GameState.supermarket;
-  const ss = sm.shelves.filter(s => s.quantity > 0);
-  if (!ss.length) return;
-  const n = 1 + Math.floor(Math.random() * 5);
-  let t = 0;
-  for (let i = 0; i < n; i++) {
-    const s = ss[Math.floor(Math.random() * ss.length)];
-    if (s.quantity <= 0) continue;
-    const p = ProductById[s.productId];
-    s.quantity--;
-    t += p.sellPrice;
-  }
-  if (t > 0) {
-    sm.money += t;
-    sm.dailyRevenue += t;
-    sm.totalRevenue += t;
-    sm.reputation = Math.min(100, sm.reputation + 0.05);
-  }
-}
-
-function unloadDeliveryAuto(o) {
-  const sm = GameState.supermarket;
-  const p = ProductById[o.productId];
-  const sh = sm.shelves.filter(s => s.productId === o.productId);
-  let rem = o.quantity;
-  sh.forEach(s => { const sp = s.maxQuantity - s.quantity; const a = Math.min(sp, rem); s.quantity += a; rem -= a; });
-  if (rem > 0) { if (!sm.backroomStorage) sm.backroomStorage = []; const ex = sm.backroomStorage.find(s => s.productId === o.productId); if (ex) ex.quantity += rem; else sm.backroomStorage.push({ productId: o.productId, quantity: rem }); }
-  o.delivered = true;
-}
-
-function payDailySalaries() {
-  const sm = GameState.supermarket;
-  const ts = sm.employees.reduce((s, e) => s + e.salary / 30, 0);
-  if (sm.money >= ts) { sm.money -= ts; showNotification(`💸 Gehälter: €${(ts/100).toFixed(2)}`, 'info'); }
-  else { sm.employees.forEach(e => e.mood = Math.max(0, e.mood - 20)); showNotification('⚠️ Gehälter nicht gezahlt!', 'error'); }
-  sm.money -= 2800 / 30;
-}
-
-function autoRestock(e) {
-  const sm = GameState.supermarket;
-  const es = sm.shelves.filter(s => s.quantity < s.maxQuantity * 0.3);
-  if (!es.length) return;
-  const s = es[Math.floor(Math.random() * es.length)];
-  const p = ProductById[s.productId];
-  let fb = 0;
-  if (sm.backroomStorage) {
-    const st = sm.backroomStorage.find(s => s.productId === s.productId);
-    if (st && st.quantity > 0) { fb = Math.min(st.quantity, s.maxQuantity - s.quantity); st.quantity -= fb; s.quantity += fb; }
-  }
-  const fm = Math.min(s.maxQuantity - s.quantity, 5);
-  s.quantity += fm;
-  if (fb + fm > 0) showNotification(`📦 ${e.name} füllte ${fb + fm}x ${p.name} auf`, 'info');
-}
-
-function updateSupermarketHUD() {
-  const sm = GameState.supermarket;
-  const m = document.getElementById('hudMoney'); if (m) m.textContent = `€${(sm.money/100).toFixed(2)}`;
-  const t = document.getElementById('hudTime'); if (t) { const h = Math.floor(sm.time/60)%24; const mi = Math.floor(sm.time%60); t.textContent = `${h.toString().padStart(2,'0')}:${mi.toString().padStart(2,'0')}`; t.style.color = sm.isOpen ? '#2ecc71' : '#e74c3c'; }
-  const d = document.getElementById('hudDay'); if (d) d.textContent = sm.day;
-  const r = document.getElementById('hudReputation'); if (r) { const st = Math.max(1, Math.ceil(sm.reputation/20)); r.textContent = '★'.repeat(st) + '☆'.repeat(5-st); }
-  const c = document.getElementById('hudCart'); if (c) c.textContent = `${sm.cart.length}/${sm.maxCartItems}`;
-  const e = document.getElementById('hudEmployees'); if (e) e.textContent = `${sm.employees.length}/5`;
-  const spec = document.getElementById('hudSpectator'); if (spec) spec.textContent = GameState.isSpectator ? '👻 FLY' : '';
-}
+function generateDailyCustomers() { const sm = GameState.supermarket; sm.expectedCustomers = Math.floor(20 + sm.reputation * 0.5 + Math.random() * 10); if (sm.upgrades) { if (sm.upgrades.includes('local_ads')) sm.expectedCustomers += 5; if (sm.upgrades.includes('loyalty_card')) sm.expectedCustomers = Math.floor(sm.expectedCustomers * 1.2); } }
+function simulateCustomerPurchase() { const sm = GameState.supermarket; const ss = sm.shelves.filter(s => s.quantity > 0); if (!ss.length) return; const n = 1 + Math.floor(Math.random() * 5); let t = 0; for (let i = 0; i < n; i++) { const s = ss[Math.floor(Math.random() * ss.length)]; if (s.quantity <= 0) continue; const p = ProductById[s.productId]; s.quantity--; t += p.sellPrice; } if (t > 0) { sm.money += t; sm.dailyRevenue += t; sm.totalRevenue += t; sm.reputation = Math.min(100, sm.reputation + 0.05); } }
+function unloadDeliveryAuto(o) { const sm = GameState.supermarket; const p = ProductById[o.productId]; const sh = sm.shelves.filter(s => s.productId === o.productId); let rem = o.quantity; sh.forEach(s => { const sp = s.maxQuantity - s.quantity; const a = Math.min(sp, rem); s.quantity += a; rem -= a; }); if (rem > 0) { if (!sm.backroomStorage) sm.backroomStorage = []; const ex = sm.backroomStorage.find(s => s.productId === o.productId); if (ex) ex.quantity += rem; else sm.backroomStorage.push({ productId: o.productId, quantity: rem }); } o.delivered = true; }
+function payDailySalaries() { const sm = GameState.supermarket; const ts = sm.employees.reduce((s, e) => s + e.salary / 30, 0); if (sm.money >= ts) { sm.money -= ts; showNotification(`💸 Gehälter: €${(ts/100).toFixed(2)}`, 'info'); } else { sm.employees.forEach(e => e.mood = Math.max(0, e.mood - 20)); showNotification('⚠️ Gehälter nicht gezahlt!', 'error'); } sm.money -= 2800 / 30; }
+function autoRestock(e) { const sm = GameState.supermarket; const es = sm.shelves.filter(s => s.quantity < s.maxQuantity * 0.3); if (!es.length) return; const s = es[Math.floor(Math.random() * es.length)]; const p = ProductById[s.productId]; let fb = 0; if (sm.backroomStorage) { const st = sm.backroomStorage.find(s => s.productId === s.productId); if (st && st.quantity > 0) { fb = Math.min(st.quantity, s.maxQuantity - s.quantity); st.quantity -= fb; s.quantity += fb; } } const fm = Math.min(s.maxQuantity - s.quantity, 5); s.quantity += fm; if (fb + fm > 0) showNotification(`📦 ${e.name} füllte ${fb + fm}x ${p.name} auf`, 'info'); }
+function updateSupermarketHUD() { const sm = GameState.supermarket; const m = document.getElementById('hudMoney'); if (m) m.textContent = `€${(sm.money/100).toFixed(2)}`; const t = document.getElementById('hudTime'); if (t) { const h = Math.floor(sm.time/60)%24; const mi = Math.floor(sm.time%60); t.textContent = `${h.toString().padStart(2,'0')}:${mi.toString().padStart(2,'0')}`; t.style.color = sm.isOpen ? '#2ecc71' : '#e74c3c'; } const d = document.getElementById('hudDay'); if (d) d.textContent = sm.day; const r = document.getElementById('hudReputation'); if (r) { const st = Math.max(1, Math.ceil(sm.reputation/20)); r.textContent = '★'.repeat(st) + '☆'.repeat(5-st); } const c = document.getElementById('hudCart'); if (c) c.textContent = `${sm.cart.length}/${sm.maxCartItems}`; const e = document.getElementById('hudEmployees'); if (e) e.textContent = `${sm.employees.length}/5`; const spec = document.getElementById('hudSpectator'); if (spec) spec.textContent = GameState.isSpectator ? '👻 FLY' : ''; }
 
 // ============ UI ============
-function setupUI() {
-  setupUIButtons();
-  loadSettings();
-  updateKeybindDisplay();
-  createVersionBadge();
-  createRespawnButton();
-}
-
+function setupUI() { setupUIButtons(); loadSettings(); updateKeybindDisplay(); createVersionBadge(); createRespawnButton(); }
 function setupUIButtons() {
   document.getElementById('btnNewGame').onclick = startNewGame;
   document.getElementById('btnLoadGame').onclick = () => showScreen('loadMenu');
@@ -736,258 +555,35 @@ function setupUIButtons() {
   document.getElementById('btnMainMenu').onclick = returnToMainMenu;
   document.getElementById('btnBackFromSave').onclick = () => showScreen('pauseMenu');
 }
-
-function showScreen(id) {
-  document.querySelectorAll('.overlay, .pause-overlay').forEach(el => el.classList.add('hidden'));
-  document.getElementById(id).classList.remove('hidden');
-  GameState.currentScreen = id.replace('Menu', '').replace('Menu', '');
-  if (id === 'loadMenu') refreshLoadSlots();
-  if (id === 'saveMenu') refreshSaveSlots();
-  if (id === 'settingsMenu') updateSettingsDisplay();
-}
-
-function togglePause() {
-  if (GameState.currentScreen === 'game') pauseGame();
-  else if (GameState.currentScreen === 'pauseMenu') resumeGame();
-}
-
-function pauseGame() {
-  GameState.isPaused = true;
-  document.exitPointerLock();
-  showScreen('pauseMenu');
-}
-
-function resumeGame() {
-  GameState.isPaused = false;
-  showScreen('game');
-  requestPointerLock();
-}
-
-function returnToMainMenu() {
-  GameState.isPaused = false;
-  GameState.isSpectator = false;
-  GameState.currentScreen = 'mainMenu';
-  showScreen('mainMenu');
-  if (character) {
-    character.group.position.set(0, character.options.height * 0.5, -20);
-    GameState.camera.yaw = 0;
-    GameState.camera.pitch = 0;
-  }
-}
-
-function hideAllMenus() {
-  document.querySelectorAll('.overlay, .pause-overlay').forEach(el => el.classList.add('hidden'));
-}
-
-function createVersionBadge() {
-  const badge = document.createElement('div');
-  badge.id = 'versionBadge';
-  badge.style.cssText = `position:fixed;top:10px;right:10px;background:rgba(0,0,0,0.7);color:#4ecdc4;padding:4px 8px;border-radius:4px;font-family:monospace;font-size:12px;z-index:1000;pointer-events:none;`;
-  badge.textContent = 'v68';
-  document.body.appendChild(badge);
-}
-
-function createRespawnButton() {
-  const btn = document.createElement('button');
-  btn.id = 'respawnBtn';
-  btn.textContent = '🔄 Respawn (R)';
-  btn.style.cssText = `position:fixed;bottom:20px;right:20px;background:linear-gradient(135deg,#e74c3c,#c0392b);color:white;border:none;padding:10px 16px;border-radius:8px;cursor:pointer;font-weight:600;z-index:100;display:none;box-shadow:0 4px 15px rgba(231,76,60,0.4);`;
-  btn.onclick = respawn;
-  document.body.appendChild(btn);
-  
-  // Show when in game
-  const originalShowScreen = showScreen;
-  showScreen = function(id) {
-    originalShowScreen(id);
-    const btn = document.getElementById('respawnBtn');
-    if (btn) btn.style.display = (id === 'game' || id === 'pauseMenu') ? 'block' : 'none';
-  };
-}
-
-function updateKeybindDisplay() {
-  const c = document.getElementById('keybindsList');
-  c.innerHTML = '';
-  const entries = [
-    { key: 'forward', label: 'Vorwärts' }, { key: 'backward', label: 'Rückwärts' },
-    { key: 'left', label: 'Links' }, { key: 'right', label: 'Rechts' },
-    { key: 'jump', label: 'Springen' }, { key: 'sprint', label: 'Sprinten' },
-    { key: 'crouch', label: 'Ducken' }, { key: 'interact', label: 'Interagieren' },
-    { key: 'inventory', label: 'Inventar' }, { key: 'pause', label: 'Pause/Menü' },
-    { key: 'spectator', label: 'Spectator (F)' }
-  ];
-  entries.forEach(({ key, label }) => {
-    const r = document.createElement('div');
-    r.style.display = 'flex'; r.style.justifyContent = 'space-between'; r.style.alignItems = 'center'; r.style.padding = '0.5rem 0'; r.style.borderBottom = '1px solid #2a2a4a';
-    r.innerHTML = `<span style="color:#aaa;">${label}</span><button class="keybind-btn" data-action="${key}" id="keybind-${key}">${GameState.keybinds[key]}</button>`;
-    c.appendChild(r);
-  });
-  c.querySelectorAll('.keybind-btn').forEach(btn => btn.addEventListener('click', () => startKeybindListening(btn)));
-}
-
-function startKeybindListening(btn) {
-  const a = btn.dataset.action;
-  btn.classList.add('listening'); btn.textContent = '...';
-  function onKD(e) { e.preventDefault(); GameState.keybinds[a] = e.code; btn.textContent = e.code; btn.classList.remove('listening'); document.removeEventListener('keydown', onKD); saveSettings(); }
-  document.addEventListener('keydown', onKD);
-}
-
-function updateSettingsDisplay() {
-  document.getElementById('renderScale').value = GameState.settings.renderScale * 100;
-  document.getElementById('renderScaleValue').textContent = Math.round(GameState.settings.renderScale * 100) + '%';
-  document.getElementById('shadowQuality').value = GameState.settings.shadowQuality;
-  document.getElementById('fov').value = GameState.settings.fov;
-  document.getElementById('fovValue').textContent = GameState.settings.fov + '°';
-  document.getElementById('masterVol').value = GameState.settings.masterVolume * 100;
-  document.getElementById('masterVolValue').textContent = Math.round(GameState.settings.masterVolume * 100) + '%';
-  document.getElementById('sfxVol').value = GameState.settings.sfxVolume * 100;
-  document.getElementById('sfxVolValue').textContent = Math.round(GameState.settings.sfxVolume * 100) + '%';
-  document.getElementById('musicVol').value = GameState.settings.musicVolume * 100;
-  document.getElementById('musicVolValue').textContent = Math.round(GameState.settings.musicVolume * 100) + '%';
-  document.getElementById('autoSave').checked = GameState.settings.autoSave;
-  document.getElementById('showFPS').checked = GameState.settings.showFPS;
-  document.getElementById('invertMouse').checked = GameState.settings.invertMouse;
-}
-
-function updateShadowQuality() {
-  const q = GameState.settings.shadowQuality;
-  const sz = { low: 512, medium: 1024, high: 2048, ultra: 4096 };
-  const s = sz[q] || 1024;
-  scene?.traverse(o => { if (o.isLight && o.shadow) o.shadow.mapSize.set(s, s); });
-}
-
-function loadSettings() {
-  const s = localStorage.getItem('supermarket_settings');
-  if (s) Object.assign(GameState.settings, JSON.parse(s));
-  const sk = localStorage.getItem('supermarket_keybinds');
-  if (sk) Object.assign(GameState.keybinds, JSON.parse(sk));
-}
-
-function saveSettings() {
-  localStorage.setItem('supermarket_settings', JSON.stringify(GameState.settings));
-  localStorage.setItem('supermarket_keybinds', JSON.stringify(GameState.keybinds));
-}
-
-function refreshLoadSlots() {
-  const saves = getSaveSlots();
-  const c = document.getElementById('loadSlots');
-  if (saves.every(s => !s)) { c.innerHTML = '<p style="color:#888;text-align:center;padding:2rem;">Keine Spielstände</p>'; return; }
-  c.innerHTML = saves.map((s, i) => {
-    if (!s) return `<div class="save-slot empty"><div class="save-slot-info"><span class="save-slot-name">Slot ${i+1} (leer)</span><span class="save-slot-meta">Kein Spielstand</span></div></div>`;
-    const dt = new Date(s.timestamp);
-    const ds = dt.toLocaleDateString('de-DE') + ' ' + dt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-    const sm = s.supermarket;
-    const ms = sm ? `€${(sm.money/100).toFixed(2)}` : '€0,00';
-    const ds2 = sm ? `Tag ${sm.day}` : 'Tag 1';
-    return `<div class="save-slot"><div class="save-slot-info"><span class="save-slot-name">${s.name}</span><span class="save-slot-meta">${ds} | ${ds2} | ${ms} | Ruf: ${sm?.reputation||0}/100</span></div><div class="save-slot-actions"><button class="btn small" onclick="loadGame(${i})">📂 Laden</button><button class="btn small danger" onclick="deleteSave(${i})">🗑️</button></div></div>`;
-  }).join('');
-}
-
-function refreshSaveSlots() {
-  const saves = getSaveSlots();
-  const c = document.getElementById('saveSlots');
-  c.innerHTML = saves.map((s, i) => {
-    if (!s) return `<div class="save-slot empty"><div class="save-slot-info"><span class="save-slot-name">Slot ${i+1} (leer)</span><span class="save-slot-meta">Verfügbar</span></div><div class="save-slot-actions"><button class="btn small" onclick="saveToSlot(${i})">💾 Hier speichern</button></div></div>`;
-    const dt = new Date(s.timestamp);
-    const ds = dt.toLocaleDateString('de-DE') + ' ' + dt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-    const sm = s.supermarket;
-    const ms = sm ? `€${(sm.money/100).toFixed(2)}` : '€0,00';
-    const ds2 = sm ? `Tag ${sm.day}` : 'Tag 1';
-    return `<div class="save-slot"><div class="save-slot-info"><span class="save-slot-name">${s.name}</span><span class="save-slot-meta">${ds} | ${ds2} | ${ms} | Ruf: ${sm?.reputation||0}/100</span></div><div class="save-slot-actions"><button class="btn small" onclick="saveToSlot(${i})">💾 Überschreiben</button><button class="btn small danger" onclick="deleteSave(${i})">🗑️</button></div></div>`;
-  }).join('');
-}
-
-function saveToSlot(i) {
-  const n = prompt('Name:', `Spielstand ${i+1}`);
-  if (n !== null) { saveGame(i, n); refreshSaveSlots(); refreshLoadSlots(); }
-}
-
-function getSaveSlots() {
-  const s = localStorage.getItem('supermarket_saves');
-  return s ? JSON.parse(s) : [];
-}
-
-function saveGame(i, name) {
-  const sm = GameState.supermarket;
-  const sd = sm.shelves.map(sh => ({ id: sh.id, productId: sh.productId, quantity: sh.quantity, maxQuantity: sh.maxQuantity, restockPrice: sh.restockPrice }));
-  const ed = sm.employees.map(emp => ({ name: emp.name, role: emp.role, skill: emp.skill, mood: emp.mood, salary: emp.salary, hours: emp.hours, efficiency: emp.efficiency, fatigue: emp.fatigue }));
-  const data = { version: 1, timestamp: Date.now(), name: name || `Spielstand ${i+1}`, character: { ...GameState.character }, player: { position: { x: character.group.position.x, y: character.group.position.y, z: character.group.position.z }, rotation: { x: character.group.rotation.x, y: character.group.rotation.y, z: character.group.rotation.z } }, camera: { ...GameState.camera }, supermarket: { money: sm.money, day: sm.day, time: sm.time, timeSpeed: sm.timeSpeed, isOpen: sm.isOpen, openHour: sm.openHour, closeHour: sm.closeHour, inventory: sm.inventory, maxInventoryWeight: sm.maxInventoryWeight, currentWeight: sm.currentWeight, cart: sm.cart, maxCartItems: sm.maxCartItems, shelves: sd, products: sm.products, employees: ed, upgrades: sm.upgrades || [], reputation: sm.reputation, dailyCustomers: sm.dailyCustomers, dailyRevenue: sm.dailyRevenue, totalRevenue: sm.totalRevenue, pendingOrders: sm.pendingOrders || [], backroomStorage: sm.backroomStorage || [], researchPoints: sm.researchPoints || 0, expectedCustomers: sm.expectedCustomers || 0, nextCustomerSpawn: sm.nextCustomerSpawn || 0 }, settings: { ...GameState.settings }, keybinds: { ...GameState.keybinds } };
-  const saves = getSaveSlots();
-  saves[i] = data;
-  localStorage.setItem('supermarket_saves', JSON.stringify(saves));
-  showNotification(`💾 Gespeichert: Slot ${i+1}`, 'success');
-}
-
-function loadGame(i) {
-  const saves = getSaveSlots();
-  const data = saves[i];
-  if (!data) { showNotification('❌ Kein Spielstand', 'error'); return false; }
-  if (data.character) { Object.assign(GameState.character, data.character); if (character) { scene.remove(character.group); character = new RealisticCharacter(GameState.character); scene.add(character.group); } }
-  if (data.player && character) { character.group.position.set(data.player.position.x, data.player.position.y, data.player.position.z); character.group.rotation.set(data.player.rotation.x, data.player.rotation.y, data.player.rotation.z); }
-  if (data.camera) Object.assign(GameState.camera, data.camera);
-  if (data.supermarket) {
-    const sm = GameState.supermarket;
-    const sd = data.supermarket;
-    sm.money = sd.money; sm.day = sd.day; sm.time = sd.time; sm.timeSpeed = sd.timeSpeed;
-    sm.isOpen = sd.isOpen; sm.openHour = sd.openHour; sm.closeHour = sd.closeHour;
-    sm.maxInventoryWeight = sd.maxInventoryWeight; sm.currentWeight = sd.currentWeight;
-    sm.maxCartItems = sd.maxCartItems; sm.reputation = sd.reputation;
-    sm.dailyCustomers = sd.dailyCustomers; sm.dailyRevenue = sd.dailyRevenue; sm.totalRevenue = sd.totalRevenue;
-    sm.upgrades = sd.upgrades || []; sm.researchPoints = sd.researchPoints || 0;
-    sm.expectedCustomers = sd.expectedCustomers || 0; sm.nextCustomerSpawn = sd.nextCustomerSpawn || 0;
-    sm.cart = sd.cart || []; sm.inventory = sd.inventory || [];
-    if (sd.shelves) sd.shelves.forEach(ss => { const sh = sm.shelves.find(s => s.id === ss.id); if (sh) { sh.quantity = ss.quantity; sh.maxQuantity = ss.maxQuantity; sh.restockPrice = ss.restockPrice; if (sh.productMesh) sh.productMesh.scale.setScalar(sh.quantity > 0 ? 1 : 0.7); } });
-    sm.employees = []; if (sd.employees) sd.employees.forEach(ed => { const r = EmployeeRoles.find(er => er.id === ed.role); if (r) sm.employees.push({ ...ed }); });
-    sm.pendingOrders = sd.pendingOrders || []; sm.backroomStorage = sd.backroomStorage || [];
-  }
-  if (data.settings) Object.assign(GameState.settings, data.settings);
-  if (data.keybinds) Object.assign(GameState.keybinds, data.keybinds);
-  GameState.currentSaveId = i; GameState.currentScreen = 'game'; GameState.isPaused = false;
-  updateCameraPosition(); updateSupermarketHUD(); updateSettingsDisplay(); updateKeybindDisplay();
-  showScreen('game'); requestPointerLock(); hideAllMenus();
-  showNotification(`📂 Geladen: ${data.name}`, 'success');
-  return true;
-}
-
-function deleteSave(i) {
-  if (confirm('Löschen?')) {
-    const saves = getSaveSlots();
-    saves[i] = null;
-    localStorage.setItem('supermarket_saves', JSON.stringify(saves));
-    refreshLoadSlots();
-    refreshSaveSlots();
-    showNotification('🗑️ Gelöscht', 'info');
-  }
-}
-
-window.loadGame = loadGame;
-window.deleteSave = deleteSave;
-window.saveToSlot = saveToSlot;
-
-let autoSaveTimer = 0;
-function updateAutoSave(delta) {
-  if (!GameState.settings.autoSave || GameState.currentScreen !== 'game' || GameState.currentSaveId === null) return;
-  autoSaveTimer += delta;
-  if (autoSaveTimer >= 120) { autoSaveTimer = 0; saveGame(GameState.currentSaveId, `Auto-Save Tag ${GameState.supermarket.day}`); showNotification('💾 Auto-Save', 'info'); }
-}
-const origUS = updateSupermarket;
-updateSupermarket = function(delta) { origUS(delta); updateAutoSave(delta); };
-
+function showScreen(id) { document.querySelectorAll('.overlay, .pause-overlay').forEach(el => el.classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); GameState.currentScreen = id.replace('Menu', '').replace('Menu', ''); if (id === 'loadMenu') refreshLoadSlots(); if (id === 'saveMenu') refreshSaveSlots(); if (id === 'settingsMenu') updateSettingsDisplay(); }
+function togglePause() { if (GameState.currentScreen === 'game') pauseGame(); else if (GameState.currentScreen === 'pauseMenu') resumeGame(); }
+function pauseGame() { GameState.isPaused = true; document.exitPointerLock(); showScreen('pauseMenu'); }
+function resumeGame() { GameState.isPaused = false; showScreen('game'); requestPointerLock(); }
+function returnToMainMenu() { GameState.isPaused = false; GameState.isSpectator = false; GameState.currentScreen = 'mainMenu'; showScreen('mainMenu'); if (character) { character.group.position.set(0, character.options.height * 0.5, -20); GameState.camera.yaw = 0; GameState.camera.pitch = 0; } }
+function hideAllMenus() { document.querySelectorAll('.overlay, .pause-overlay').forEach(el => el.classList.add('hidden')); }
+function createVersionBadge() { const badge = document.createElement('div'); badge.id = 'versionBadge'; badge.style.cssText = `position:fixed;top:10px;right:10px;background:rgba(0,0,0,0.7);color:#4ecdc4;padding:4px 8px;border-radius:4px;font-family:monospace;font-size:12px;z-index:1000;pointer-events:none;`; badge.textContent = 'v69'; document.body.appendChild(badge); }
+function createRespawnButton() { const btn = document.createElement('button'); btn.id = 'respawnBtn'; btn.textContent = '🔄 Respawn (R)'; btn.style.cssText = `position:fixed;bottom:20px;right:20px;background:linear-gradient(135deg,#e74c3c,#c0392b);color:white;border:none;padding:10px 16px;border-radius:8px;cursor:pointer;font-weight:600;z-index:100;display:none;box-shadow:0 4px 15px rgba(231,76,60,0.4);`; btn.onclick = respawn; document.body.appendChild(btn); const originalShowScreen = showScreen; showScreen = function(id) { originalShowScreen(id); const btn = document.getElementById('respawnBtn'); if (btn) btn.style.display = (id === 'game' || id === 'pauseMenu') ? 'block' : 'none'; }; }
+function updateKeybindDisplay() { const c = document.getElementById('keybindsList'); c.innerHTML = ''; const entries = [ { key: 'forward', label: 'Vorwärts' }, { key: 'backward', label: 'Rückwärts' }, { key: 'left', label: 'Links' }, { key: 'right', label: 'Rechts' }, { key: 'jump', label: 'Springen' }, { key: 'sprint', label: 'Sprinten' }, { key: 'crouch', label: 'Ducken' }, { key: 'interact', label: 'Interagieren' }, { key: 'inventory', label: 'Inventar' }, { key: 'pause', label: 'Pause/Menü' }, { key: 'spectator', label: 'Spectator (F)' } ]; entries.forEach(({ key, label }) => { const r = document.createElement('div'); r.style.display = 'flex'; r.style.justifyContent = 'space-between'; r.style.alignItems = 'center'; r.style.padding = '0.5rem 0'; r.style.borderBottom = '1px solid #2a2a4a'; r.innerHTML = `<span style="color:#aaa;">${label}</span><button class="keybind-btn" data-action="${key}" id="keybind-${key}">${GameState.keybinds[key]}</button>`; c.appendChild(r); }); c.querySelectorAll('.keybind-btn').forEach(btn => btn.addEventListener('click', () => startKeybindListening(btn))); }
+function startKeybindListening(btn) { const a = btn.dataset.action; btn.classList.add('listening'); btn.textContent = '...'; function onKD(e) { e.preventDefault(); GameState.keybinds[a] = e.code; btn.textContent = e.code; btn.classList.remove('listening'); document.removeEventListener('keydown', onKD); saveSettings(); } document.addEventListener('keydown', onKD); }
+function updateSettingsDisplay() { document.getElementById('renderScale').value = GameState.settings.renderScale * 100; document.getElementById('renderScaleValue').textContent = Math.round(GameState.settings.renderScale * 100) + '%'; document.getElementById('shadowQuality').value = GameState.settings.shadowQuality; document.getElementById('fov').value = GameState.settings.fov; document.getElementById('fovValue').textContent = GameState.settings.fov + '°'; document.getElementById('masterVol').value = GameState.settings.masterVolume * 100; document.getElementById('masterVolValue').textContent = Math.round(GameState.settings.masterVolume * 100) + '%'; document.getElementById('sfxVol').value = GameState.settings.sfxVolume * 100; document.getElementById('sfxVolValue').textContent = Math.round(GameState.settings.sfxVolume * 100) + '%'; document.getElementById('musicVol').value = GameState.settings.musicVolume * 100; document.getElementById('musicVolValue').textContent = Math.round(GameState.settings.musicVolume * 100) + '%'; document.getElementById('autoSave').checked = GameState.settings.autoSave; document.getElementById('showFPS').checked = GameState.settings.showFPS; document.getElementById('invertMouse').checked = GameState.settings.invertMouse; }
+function updateShadowQuality() { const q = GameState.settings.shadowQuality; const sz = { low: 512, medium: 1024, high: 2048, ultra: 4096 }; const s = sz[q] || 1024; scene?.traverse(o => { if (o.isLight && o.shadow) o.shadow.mapSize.set(s, s); }); }
+function loadSettings() { const s = localStorage.getItem('supermarket_settings'); if (s) Object.assign(GameState.settings, JSON.parse(s)); const sk = localStorage.getItem('supermarket_keybinds'); if (sk) Object.assign(GameState.keybinds, JSON.parse(sk)); }
+function saveSettings() { localStorage.setItem('supermarket_settings', JSON.stringify(GameState.settings)); localStorage.setItem('supermarket_keybinds', JSON.stringify(GameState.keybinds)); }
+function refreshLoadSlots() { const saves = getSaveSlots(); const c = document.getElementById('loadSlots'); if (saves.every(s => !s)) { c.innerHTML = '<p style="color:#888;text-align:center;padding:2rem;">Keine Spielstände</p>'; return; } c.innerHTML = saves.map((s, i) => { if (!s) return `<div class="save-slot empty"><div class="save-slot-info"><span class="save-slot-name">Slot ${i+1} (leer)</span><span class="save-slot-meta">Kein Spielstand</span></div></div>`; const dt = new Date(s.timestamp); const ds = dt.toLocaleDateString('de-DE') + ' ' + dt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); const sm = s.supermarket; const ms = sm ? `€${(sm.money/100).toFixed(2)}` : '€0,00'; const ds2 = sm ? `Tag ${sm.day}` : 'Tag 1'; return `<div class="save-slot"><div class="save-slot-info"><span class="save-slot-name">${s.name}</span><span class="save-slot-meta">${ds} | ${ds2} | ${ms} | Ruf: ${sm?.reputation||0}/100</span></div><div class="save-slot-actions"><button class="btn small" onclick="loadGame(${i})">📂 Laden</button><button class="btn small danger" onclick="deleteSave(${i})">🗑️</button></div></div>`; }).join(''); }
+function refreshSaveSlots() { const saves = getSaveSlots(); const c = document.getElementById('saveSlots'); c.innerHTML = saves.map((s, i) => { if (!s) return `<div class="save-slot empty"><div class="save-slot-info"><span class="save-slot-name">Slot ${i+1} (leer)</span><span class="save-slot-meta">Verfügbar</span></div><div class="save-slot-actions"><button class="btn small" onclick="saveToSlot(${i})">💾 Hier speichern</button></div></div>`; const dt = new Date(s.timestamp); const ds = dt.toLocaleDateString('de-DE') + ' ' + dt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); const sm = s.supermarket; const ms = sm ? `€${(sm.money/100).toFixed(2)}` : '€0,00'; const ds2 = sm ? `Tag ${sm.day}` : 'Tag 1'; return `<div class="save-slot"><div class="save-slot-info"><span class="save-slot-name">${s.name}</span><span class="save-slot-meta">${ds} | ${ds2} | ${ms} | Ruf: ${sm?.reputation||0}/100</span></div><div class="save-slot-actions"><button class="btn small" onclick="saveToSlot(${i})">💾 Überschreiben</button><button class="btn small danger" onclick="deleteSave(${i})">🗑️</button></div></div>`; }).join(''); }
+function saveToSlot(i) { const n = prompt('Name:', `Spielstand ${i+1}`); if (n !== null) { saveGame(i, n); refreshSaveSlots(); refreshLoadSlots(); } }
+function getSaveSlots() { const s = localStorage.getItem('supermarket_saves'); return s ? JSON.parse(s) : []; }
+function saveGame(i, name) { const sm = GameState.supermarket; const sd = sm.shelves.map(sh => ({ id: sh.id, productId: sh.productId, quantity: sh.quantity, maxQuantity: sh.maxQuantity, restockPrice: sh.restockPrice })); const ed = sm.employees.map(emp => ({ name: emp.name, role: emp.role, skill: emp.skill, mood: emp.mood, salary: emp.salary, hours: emp.hours, efficiency: emp.efficiency, fatigue: emp.fatigue })); const data = { version: 1, timestamp: Date.now(), name: name || `Spielstand ${i+1}`, character: { ...GameState.character }, player: { position: { x: character.group.position.x, y: character.group.position.y, z: character.group.position.z }, rotation: { x: character.group.rotation.x, y: character.group.rotation.y, z: character.group.rotation.z } }, camera: { ...GameState.camera }, supermarket: { money: sm.money, day: sm.day, time: sm.time, timeSpeed: sm.timeSpeed, isOpen: sm.isOpen, openHour: sm.openHour, closeHour: sm.closeHour, inventory: sm.inventory, maxInventoryWeight: sm.maxInventoryWeight, currentWeight: sm.currentWeight, cart: sm.cart, maxCartItems: sm.maxCartItems, shelves: sd, products: sm.products, employees: ed, upgrades: sm.upgrades || [], reputation: sm.reputation, dailyCustomers: sm.dailyCustomers, dailyRevenue: sm.dailyRevenue, totalRevenue: sm.totalRevenue, pendingOrders: sm.pendingOrders || [], backroomStorage: sm.backroomStorage || [], researchPoints: sm.researchPoints || 0, expectedCustomers: sm.expectedCustomers || 0, nextCustomerSpawn: sm.nextCustomerSpawn || 0 }, settings: { ...GameState.settings }, keybinds: { ...GameState.keybinds } }; const saves = getSaveSlots(); saves[i] = data; localStorage.setItem('supermarket_saves', JSON.stringify(saves)); showNotification(`💾 Gespeichert: Slot ${i+1}`, 'success'); }
+function loadGame(i) { const saves = getSaveSlots(); const data = saves[i]; if (!data) { showNotification('❌ Kein Spielstand', 'error'); return false; } if (data.character) { Object.assign(GameState.character, data.character); if (character) { scene.remove(character.group); character = new RealisticCharacter(GameState.character); scene.add(character.group); } } if (data.player && character) { character.group.position.set(data.player.position.x, data.player.position.y, data.player.position.z); character.group.rotation.set(data.player.rotation.x, data.player.rotation.y, data.player.rotation.z); } if (data.camera) Object.assign(GameState.camera, data.camera); if (data.supermarket) { const sm = GameState.supermarket; const sd = data.supermarket; sm.money = sd.money; sm.day = sd.day; sm.time = sd.time; sm.timeSpeed = sd.timeSpeed; sm.isOpen = sd.isOpen; sm.openHour = sd.openHour; sm.closeHour = sd.closeHour; sm.maxInventoryWeight = sd.maxInventoryWeight; sm.currentWeight = sd.currentWeight; sm.maxCartItems = sd.maxCartItems; sm.reputation = sd.reputation; sm.dailyCustomers = sd.dailyCustomers; sm.dailyRevenue = sd.dailyRevenue; sm.totalRevenue = sd.totalRevenue; sm.upgrades = sd.upgrades || []; sm.researchPoints = sd.researchPoints || 0; sm.expectedCustomers = sd.expectedCustomers || 0; sm.nextCustomerSpawn = sd.nextCustomerSpawn || 0; sm.cart = sd.cart || []; sm.inventory = sd.inventory || []; if (sd.shelves) sd.shelves.forEach(ss => { const sh = sm.shelves.find(s => s.id === ss.id); if (sh) { sh.quantity = ss.quantity; sh.maxQuantity = ss.maxQuantity; sh.restockPrice = ss.restockPrice; if (sh.productMesh) sh.productMesh.scale.setScalar(sh.quantity > 0 ? 1 : 0.7); } }); sm.employees = []; if (sd.employees) sd.employees.forEach(ed => { const r = EmployeeRoles.find(er => er.id === ed.role); if (r) sm.employees.push({ ...ed }); }); sm.pendingOrders = sd.pendingOrders || []; sm.backroomStorage = sd.backroomStorage || []; } if (data.settings) Object.assign(GameState.settings, data.settings); if (data.keybinds) Object.assign(GameState.keybinds, data.keybinds); GameState.currentSaveId = i; GameState.currentScreen = 'game'; GameState.isPaused = false; updateCameraPosition(); updateSupermarketHUD(); updateSettingsDisplay(); updateKeybindDisplay(); showScreen('game'); requestPointerLock(); hideAllMenus(); showNotification(`📂 Geladen: ${data.name}`, 'success'); return true; }
+function deleteSave(i) { if (confirm('Löschen?')) { const saves = getSaveSlots(); saves[i] = null; localStorage.setItem('supermarket_saves', JSON.stringify(saves)); refreshLoadSlots(); refreshSaveSlots(); showNotification('🗑️ Gelöscht', 'info'); } }
+window.loadGame = loadGame; window.deleteSave = deleteSave; window.saveToSlot = saveToSlot;
+let autoSaveTimer = 0; function updateAutoSave(delta) { if (!GameState.settings.autoSave || GameState.currentScreen !== 'game' || GameState.currentSaveId === null) return; autoSaveTimer += delta; if (autoSaveTimer >= 120) { autoSaveTimer = 0; saveGame(GameState.currentSaveId, `Auto-Save Tag ${GameState.supermarket.day}`); showNotification('💾 Auto-Save', 'info'); } } const origUS = updateSupermarket; updateSupermarket = function(delta) { origUS(delta); updateAutoSave(delta); };
 function toggleInventory() { if (GameState.currentScreen === 'game') showNotification('Inventar: Nicht implementiert', 'info'); }
 function showNotification(msg, type = 'info') { const a = document.getElementById('notificationArea'); const n = document.createElement('div'); n.className = 'notification ' + type; n.textContent = msg; a.appendChild(n); setTimeout(() => { n.style.animation = 'slideUp 0.3s ease-out reverse'; setTimeout(() => n.remove(), 300); }, 3000); }
 
 // ============ ANIMATION LOOP ============
 let fpsCounter = 0, fpsTime = 0, currentFPS = 0;
-function animate() {
-  requestAnimationFrame(animate);
-  const delta = Math.min(clock.getDelta(), 0.1);
-  if (GameState.currentScreen === 'game' && !GameState.isPaused) {
-    updateMovement(delta);
-    updateSupermarket(delta);
-  }
-  if (character && GameState.currentScreen !== 'game') character.update(delta, { moveX: 0, moveZ: 0, sprint: false, crouch: false });
-  renderer.render(scene, camera);
-  if (GameState.settings.showFPS) { fpsCounter++; fpsTime += delta; if (fpsTime >= 1) { currentFPS = fpsCounter; fpsCounter = 0; fpsTime = 0; } }
-}
+function animate() { requestAnimationFrame(animate); const delta = Math.min(clock.getDelta(), 0.1); if (GameState.currentScreen === 'game' && !GameState.isPaused) { updateMovement(delta); updateSupermarket(delta); } if (character && GameState.currentScreen !== 'game') character.update(delta, { moveX: 0, moveZ: 0, sprint: false, crouch: false }); renderer.render(scene, camera); if (GameState.settings.showFPS) { fpsCounter++; fpsTime += delta; if (fpsTime >= 1) { currentFPS = fpsCounter; fpsCounter = 0; fpsTime = 0; } } }
 
 // ============ START ============
 initMenu();
