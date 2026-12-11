@@ -1,34 +1,23 @@
-// Supermarkt Simulator - Fixed Loading System
+// Supermarkt Simulator - Working Version v67
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// ============ VERSION ============
+const VERSION = 'v67';
 
 // ============ GAME STATE ============
 const GameState = {
   currentScreen: 'mainMenu',
   isPaused: false,
-  character: {
-    height: 1.75, headSize: 0.24, torsoHeight: 0.65, legLength: 0.85,
-    armLength: 0.65, shoulderWidth: 0.45, hipWidth: 0.35,
-    skinTone: 0, hairStyle: 0, hairColor: 0, eyeColor: 0,
-    shirtStyle: 0, shirtColor: 0, pantsStyle: 0, pantsColor: 0,
-    shoesStyle: 0, shoesColor: 0,
-  },
+  character: { height: 1.75, headSize: 0.24, torsoHeight: 0.65, legLength: 0.85, armLength: 0.65, shoulderWidth: 0.45, hipWidth: 0.35, skinTone: 0, hairStyle: 0, hairColor: 0, eyeColor: 0, shirtStyle: 0, shirtColor: 0, pantsStyle: 0, pantsColor: 0, shoesStyle: 0, shoesColor: 0 },
   player: { position: new THREE.Vector3(0,0,0), rotation: new THREE.Euler(0,0,0), velocity: new THREE.Vector3(0,0,0), isGrounded: true, isSprinting: false, isCrouching: false },
   camera: { yaw: 0, pitch: 0, sensitivity: 0.002, fov: 75 },
   settings: { masterVolume: 0.8, sfxVolume: 0.7, musicVolume: 0.5, mouseSensitivity: 0.002, invertMouse: false, fov: 75, renderScale: 1.0, shadowQuality: 'medium', autoSave: true, showFPS: true },
   keybinds: { forward: 'KeyW', backward: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sprint: 'ShiftLeft', crouch: 'ControlLeft', interact: 'KeyE', inventory: 'KeyI', pause: 'Escape' },
   saves: [], currentSaveId: null,
-  supermarket: {
-    money: 5000, day: 1, time: 8*60, timeSpeed: 1, isOpen: false, openHour: 8, closeHour: 22,
-    inventory: [], maxInventoryWeight: 20, currentWeight: 0, cart: [], maxCartItems: 20,
-    shelves: [], products: [], employees: [], upgrades: [], reputation: 50,
-    dailyCustomers: 0, dailyRevenue: 0, totalRevenue: 0,
-    pendingOrders: [], backroomStorage: [], researchPoints: 0,
-    expectedCustomers: 0, nextCustomerSpawn: 0
-  }
+  supermarket: { money: 5000, day: 1, time: 8*60, timeSpeed: 1, isOpen: false, openHour: 8, closeHour: 22, inventory: [], maxInventoryWeight: 20, currentWeight: 0, cart: [], maxCartItems: 20, shelves: [], products: [], employees: [], upgrades: [], reputation: 50, dailyCustomers: 0, dailyRevenue: 0, totalRevenue: 0, pendingOrders: [], backroomStorage: [], researchPoints: 0, expectedCustomers: 0, nextCustomerSpawn: 0 }
 };
 
-// ============ THREE.JS SETUP ============
+// ============ THREE.JS ============
 let scene, camera, renderer, character, clock;
 let raycaster, pointerLockEnabled = false;
 const inputState = { moveX: 0, moveZ: 0, sprint: false, crouch: false, jump: false, interact: false };
@@ -80,13 +69,7 @@ const ProductCatalog = [
 ];
 const ProductById = {}; ProductCatalog.forEach(p => ProductById[p.id] = p);
 
-const EmployeeRoles = [
-  { id: 'cashier', name: 'Kassierer', baseSalary: 1200, icon: '💳' },
-  { id: 'stocker', name: 'Regalauffüller', baseSalary: 1100, icon: '📦' },
-  { id: 'cleaner', name: 'Reinigungskraft', baseSalary: 1000, icon: '🧹' },
-  { id: 'manager', name: 'Filialleiter', baseSalary: 2000, icon: '👔' },
-  { id: 'security', name: 'Sicherheit', baseSalary: 1300, icon: '🛡️' },
-];
+const EmployeeRoles = [ { id: 'cashier', name: 'Kassierer', baseSalary: 1200, icon: '💳' }, { id: 'stocker', name: 'Regalauffüller', baseSalary: 1100, icon: '📦' }, { id: 'cleaner', name: 'Reinigungskraft', baseSalary: 1000, icon: '🧹' }, { id: 'manager', name: 'Filialleiter', baseSalary: 2000, icon: '👔' }, { id: 'security', name: 'Sicherheit', baseSalary: 1300, icon: '🛡️' } ];
 const EmployeeNames = ['Anna','Bernd','Claudia','Dieter','Elke','Frank','Gabi','Hans','Inge','Jörg','Karin','Lutz','Monika','Norbert','Olga','Peter','Renate','Stefan','Tanja','Uwe'];
 
 const Upgrades = [
@@ -104,7 +87,7 @@ const Upgrades = [
   { id: 'hire_manager', name: 'Filialleiter einstellen', desc: 'Auto-Management, Marketing +10%', cost: 80000, category: 'staff', req: { reputation: 60 }, effect: () => {} },
 ];
 
-// ============ CHARACTER SYSTEM ============
+// ============ CHARACTER ============
 class RealisticCharacter {
   constructor(options = {}) {
     this.options = { height: options.height || 1.75, skinTone: options.skinTone || 0, hairStyle: options.hairStyle || 0, hairColor: options.hairColor || 0, eyeColor: options.eyeColor || 0, shirtStyle: options.shirtStyle || 0, shirtColor: options.shirtColor || 0, pantsStyle: options.pantsStyle || 0, pantsColor: options.pantsColor || 0, shoesStyle: options.shoesStyle || 0, shoesColor: options.shoesColor || 0 };
@@ -182,81 +165,34 @@ class RealisticCharacter {
   getEyePosition(){ const ep=new THREE.Vector3(0,this.proportions.headSize*0.6,this.proportions.headSize*0.45); this.bones.head.getWorldPosition(ep); return ep; }
 }
 
-// ============ INIT SYSTEM ============
+// ============ INIT ============
 function initMenu() {
   setupUI();
   showScreen('mainMenu');
   const loading = document.getElementById('loading');
-  if (loading) { loading.classList.add('hidden'); }
+  if (loading) { loading.classList.add('hidden'); loading.style.display = 'none'; }
 }
 
-async function initGame() {
-  const loading = document.getElementById('loading');
-  const progress = document.getElementById('loadProgress');
-  const percentText = document.getElementById('loadPercent');
-  const stageText = document.getElementById('loadStage');
-  const tip = document.getElementById('loadTip');
+function startNewGame() {
+  GameState.currentScreen = 'game'; GameState.isPaused = false; GameState.currentSaveId = null;
+  GameState.player.position.set(0,0,0); GameState.player.velocity.set(0,0,0);
+  GameState.camera.yaw = 0; GameState.camera.pitch = 0;
+  showScreen('game'); hideAllMenus();
   
-  if (loading) { loading.classList.remove('hidden'); loading.style.display = 'flex'; }
-  if (progress) progress.style.width = '0%';
-  if (percentText) percentText.textContent = '0%';
-  if (stageText) stageText.textContent = 'Starte...';
-  
-  const stages = [
-    { name: 'Three.js initialisieren...', progress: 10, fn: setupThreeJS },
-    { name: 'Renderer & Lichter...', progress: 25, fn: () => {} },
-    { name: 'Charakter erstellen...', progress: 45, fn: createCharacter },
-    { name: 'Supermarkt bauen...', progress: 70, fn: createEnvironment },
-    { name: 'Regale & Kassen...', progress: 90, fn: () => {} },
-    { name: 'Fertig!', progress: 100, fn: () => {} }
-  ];
-  
-  let currentStage = 0; let currentProgress = 0;
-  
-  async function animateProgress() {
-    currentProgress += (stages[currentStage]?.progress - currentProgress) * 0.1;
-    
-    if (progress) progress.style.width = Math.min(currentProgress, 100) + '%';
-    if (percentText) percentText.textContent = Math.round(Math.min(currentProgress, 100)) + '%';
-    
-    if (currentStage < stages.length && currentProgress >= (stages[currentStage]?.progress || 100) - 1) {
-      if (stageText) stageText.textContent = stages[currentStage]?.name || 'Fertig!';
-      
-      if (stages[currentStage]?.fn) {
-        try { await stages[currentStage].fn(); } catch (e) { console.error('Stage failed:', e); }
-      }
-      await new Promise(r => setTimeout(r, 150));
-      currentStage++;
-    }
-    
-    if (currentStage < stages.length || currentProgress < 99) {
-      requestAnimationFrame(animateProgress);
-    } else {
-      if (progress) progress.style.width = '100%';
-      if (percentText) percentText.textContent = '100%';
-      if (stageText) stageText.textContent = 'Fertig!';
-      
-      setTimeout(() => {
-        if (loading) { loading.classList.add('hidden'); loading.style.display = 'none'; }
-      }, 300);
-      
-      setupEventListeners();
-      animate();
-    }
-    if (currentStage < stages.length || currentProgress < 99) {
-      requestAnimationFrame(animateProgress);
-    }
-  }
-  
-  const tips = [ '💡 Tipp: Drücke ESC für Menü', '💡 Tipp: WASD zum Bewegen, Maus zum Schauen', '💡 Tipp: Shift = Sprinten, Strg = Ducken', '💡 Tipp: E zum Interagieren (Regale, Kassen, Lager)', '💡 Tipp: F1 = Cheat Menu', '💡 Tipp: F2 = +1.000€, F3 = Regale füllen', '💡 Tipp: Einkaufswagen am Eingang nehmen', '💡 Tipp: Im Lager Bestellungen aufgeben', '💡 Tipp: Mitarbeiter füllen Regale automatisch', '💡 Tipp: Upgrades freischalten mit Ruf & Geld' ];
-  let tipIndex = 0;
-  const tipInterval = setInterval(() => { if (tip) tip.textContent = tips[tipIndex % tips.length]; tipIndex++; }, 800);
-  setTimeout(() => clearInterval(tipInterval), 6000);
-  
-  animateProgress();
+  // Initialize game synchronously
+  initGameSync();
 }
 
-// ============ THREE.JS SETUP ============
+function initGameSync() {
+  setupThreeJS();
+  createCharacter();
+  createEnvironment();
+  setupEventListeners();
+  updateCameraPosition();
+  animate();
+}
+
+// ============ THREE.JS ============
 function setupThreeJS() {
   const container = document.getElementById('app');
   scene = new THREE.Scene(); scene.background = new THREE.Color(0x87CEEB); scene.fog = new THREE.FogExp2(0x87CEEB, 0.008);
@@ -274,8 +210,8 @@ function setupThreeJS() {
 }
 function onResize(){ camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); }
 
-// ============ CHARACTER CREATION ============
-function createCharacter() { character = new RealisticCharacter(GameState.character); scene.add(character.group); updateCameraPosition(); }
+// ============ CHARACTER ============
+function createCharacter() { character = new RealisticCharacter(GameState.character); scene.add(character.group); }
 function updateCameraPosition(){ if(!character) return; const ep=character.getEyePosition(); camera.position.copy(ep); camera.rotation.order='YXZ'; camera.rotation.y=GameState.camera.yaw; camera.rotation.x=GameState.camera.pitch; }
 
 // ============ ENVIRONMENT ============
@@ -373,7 +309,7 @@ function createProps(){ for(let i=0;i<20;i++){ const a=(i/20)*Math.PI*2, r=50+Ma
 function createTree(x,y,z){ const tMat=new THREE.MeshStandardMaterial({color:0x4A3728,roughness:0.9}); const lMat=new THREE.MeshStandardMaterial({color:0x2E7D32,roughness:0.8}); const tree=new THREE.Group(); const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.5,3,8),tMat); trunk.position.y=1.5; trunk.castShadow=true; tree.add(trunk); for(let i=0;i<3;i++){ const l=new THREE.Mesh(new THREE.SphereGeometry(2.5-i*0.5,8,6),lMat); l.position.y=3+i*1.5; l.castShadow=true; tree.add(l); } tree.position.set(x,y,z); scene.add(tree); }
 function createStreetLamp(x,y,z){ const lMat=new THREE.MeshStandardMaterial({color:0x333333,roughness:0.5,metalness:0.5}); const gMat=new THREE.MeshStandardMaterial({color:0xFFF8E7,emissive:0xFFF8E7,emissiveIntensity:2,roughness:0.1}); const lamp=new THREE.Group(); const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.15,6,8),lMat); pole.position.y=3; pole.castShadow=true; lamp.add(pole); const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,1.5,8),lMat); arm.position.set(0.75,5.5,0); arm.rotation.z=-Math.PI/2; lamp.add(arm); const fix=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.3,0.3),lMat); fix.position.set(1.5,5.5,0); lamp.add(fix); const glass=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.2,0.2),gMat); glass.position.set(1.5,5.4,0); lamp.add(glass); const pl=new THREE.PointLight(0xFFF8E7,30,20); pl.position.set(1.5,5.4,0); pl.castShadow=true; lamp.add(pl); lamp.position.set(x,y,z); scene.add(lamp); }
 
-// ============ INPUT HANDLING ============
+// ============ INPUT ============
 function setupEventListeners(){
   document.addEventListener('keydown',(e)=>{ const kb=GameState.keybinds; if(e.code===kb.forward)inputState.moveZ=-1; else if(e.code===kb.backward)inputState.moveZ=1; else if(e.code===kb.left)inputState.moveX=-1; else if(e.code===kb.right)inputState.moveX=1; else if(e.code===kb.sprint)inputState.sprint=true; else if(e.code===kb.crouch)inputState.crouch=true; else if(e.code===kb.jump)inputState.jump=true; else if(e.code===kb.interact)inputState.interact=true; else if(e.code===kb.inventory)toggleInventory(); else if(e.code===kb.pause)togglePause(); });
   document.addEventListener('keyup',(e)=>{ const kb=GameState.keybinds; if(e.code===kb.forward&&inputState.moveZ===-1)inputState.moveZ=0; else if(e.code===kb.backward&&inputState.moveZ===1)inputState.moveZ=0; else if(e.code===kb.left&&inputState.moveX===-1)inputState.moveX=0; else if(e.code===kb.right&&inputState.moveX===1)inputState.moveX=0; else if(e.code===kb.sprint)inputState.sprint=false; else if(e.code===kb.crouch)inputState.crouch=false; else if(e.code===kb.jump)inputState.jump=false; else if(e.code===kb.interact)inputState.interact=false; });
@@ -387,7 +323,7 @@ function setupEventListeners(){
 function handleInteraction(obj){ const d=obj.userData; if(d.type==='product'&&d.onShelf) pickUpProduct(d); else if(d.type==='checkout') openCheckout(d.registerId); else if(d.type==='backroom') showManagementMenu(); }
 function pickUpProduct(d){ const sm=GameState.supermarket; const prod=ProductById[d.id]; if(!prod) return; const shelf=sm.shelves.find(s=>s.id===d.shelfId); if(!shelf||shelf.quantity<=0){ showNotification('❌ Ausverkauft!','error'); return; } if(sm.cart.length>=sm.maxCartItems){ showNotification('🛒 Warenkorb voll!','warning'); return; } if(sm.currentWeight+prod.weight>sm.maxInventoryWeight){ showNotification('⚖️ Zu schwer!','warning'); return; } shelf.quantity--; sm.cart.push({productId:prod.id,quantity:1,price:prod.sellPrice}); sm.currentWeight+=prod.weight; if(shelf.productMesh){ shelf.productMesh.scale.setScalar(0.7); setTimeout(()=>{if(shelf.productMesh)shelf.productMesh.scale.setScalar(1);},200); } showNotification(`🛒 ${prod.name} (${(prod.sellPrice/100).toFixed(2)}€)`,'success'); updateSupermarketHUD(); }
 function openCheckout(reg){ const sm=GameState.supermarket; if(sm.cart.length===0){ showNotification('🛒 Warenkorb ist leer','info'); return; } let total=0; sm.cart.forEach(it=>total+=it.price*it.quantity); if(sm.money>=total){ sm.money-=total; sm.dailyRevenue+=total; sm.totalRevenue+=total; sm.dailyCustomers++; sm.reputation=Math.min(100,sm.reputation+1); showNotification(`✅ Bezahlt: €${(total/100).toFixed(2)}`,'success'); sm.cart=[]; sm.currentWeight=0; updateSupermarketHUD(); }else{ showNotification('💸 Nicht genug Geld!','error'); } }
-function showManagementMenu(){ /* ... existing implementation ... */ }
+function showManagementMenu(){ /* ... */ }
 
 // ============ MOVEMENT ============
 function updateMovement(delta){
@@ -429,7 +365,7 @@ function updateSupermarketHUD(){
 }
 
 // ============ UI ============
-function setupUI(){ setupUIButtons(); loadSettings(); updateKeybindDisplay(); }
+function setupUI(){ setupUIButtons(); loadSettings(); updateKeybindDisplay(); createVersionBadge(); }
 function setupUIButtons(){
   document.getElementById('btnNewGame').onclick = startNewGame;
   document.getElementById('btnLoadGame').onclick = () => showScreen('loadMenu');
@@ -452,7 +388,7 @@ function setupUIButtons(){
   document.getElementById('btnMainMenu').onclick = returnToMainMenu;
   document.getElementById('btnBackFromSave').onclick = () => showScreen('pauseMenu');
 }
-function showScreen(id){ document.queryAll('.overlay,.pause-overlay').forEach(el=>el.classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); GameState.currentScreen=id.replace('Menu','').replace('Menu',''); if(id==='loadMenu')refreshLoadSlots(); if(id==='saveMenu')refreshSaveSlots(); if(id==='settingsMenu')updateSettingsDisplay(); }
+function showScreen(id){ document.querySelectorAll('.overlay,.pause-overlay').forEach(el=>el.classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); GameState.currentScreen=id.replace('Menu','').replace('Menu',''); if(id==='loadMenu')refreshLoadSlots(); if(id==='saveMenu')refreshSaveSlots(); if(id==='settingsMenu')updateSettingsDisplay(); }
 function togglePause(){ if(GameState.currentScreen==='game')pauseGame(); else if(GameState.currentScreen==='pauseMenu')resumeGame(); }
 function pauseGame(){ GameState.isPaused=true; document.exitPointerLock(); showScreen('pauseMenu'); }
 function resumeGame(){ GameState.isPaused=false; showScreen('game'); requestPointerLock(); }
@@ -479,11 +415,14 @@ let autoSaveTimer=0; function updateAutoSave(delta){ if(!GameState.settings.auto
 function toggleInventory(){ if(GameState.currentScreen==='game') showNotification('Inventar: Nicht implementiert','info'); }
 function showNotification(msg,type='info'){ const a=document.getElementById('notificationArea'); const n=document.createElement('div'); n.className='notification '+type; n.textContent=msg; a.appendChild(n); setTimeout(()=>{n.style.animation='slideUp 0.3s ease-out reverse'; setTimeout(()=>n.remove(),300);},3000); }
 
-// ============ CHEAT MENU ============
-let cheatMenuOpen=false; function setupCheatMenu(){ const o=document.createElement('div'); o.id='cheatMenu'; o.style.cssText=`position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:linear-gradient(135deg,#1a1a2e,#0f0f1a);border:2px solid #e74c3c;border-radius:12px;padding:1.5rem;max-width:500px;width:90%;max-height:80vh;overflow-y:auto;color:#e0e0e0;z-index:200;display:none;box-shadow:0 0 40px rgba(231,76,60,0.3);font-family:monospace;`; o.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;border-bottom:1px solid #e74c3c;padding-bottom:0.5rem;"><h2 style="color:#e74c3c;margin:0;">🔧 CHEAT MENU (F1)</h2><span style="color:#888;font-size:.75rem;">Test only</span></div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:.5rem;margin-bottom:1rem;"><button class="cheat-btn" data-action="money10k">💰 +10k€</button><button class="cheat-btn" data-action="money100k">💰 +100k€</button><button class="cheat-btn" data-action="fillShelves">📦 Fill Shelves</button><button class="cheat-btn" data-action="maxRep">⭐ Max Rep</button><button class="cheat-btn" data-action="unlockAll">🔓 All Upgrades</button><button class="cheat-btn" data-action="hireAll">👥 All Staff</button><button class="cheat-btn" data-action="setTimeDay">☀️ 10:00</button><button class="cheat-btn" data-action="setTimeNight">🌙 21:00</button><button class="cheat-btn" data-action="skipDay">⏭️ Skip Day</button><button class="cheat-btn" data-action="freeShopping">🛒 Infinite €</button><button class="cheat-btn" data-action="maxSkills">📚 Max Skills</button><button class="cheat-btn" data-action="spawnCustomers">👥 Spawn Customers</button></div><div style="border-top:1px solid #2a2a4a;padding-top:1rem;"><h3 style="color:#f39c12;margin-bottom:.5rem;">Player</h3><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:.5rem;"><button class="cheat-btn" data-action="godMode">🛡️ Godmode</button><button class="cheat-btn" data-action="speedBoost">⚡ Speed x3</button><button class="cheat-btn" data-action="noClip">👻 NoClip</button><button class="cheat-btn" data-action="resetPos">🔄 Reset Pos</button></div></div><div style="margin-top:1rem;padding:.75rem;background:rgba(231,76,60,.1);border:1px solid #e74c3c;border-radius:6px;font-size:.75rem;color:#aaa;">F1=Menu | F2=+1k€ | F3=Fill</div>`; document.body.appendChild(o); const st=document.createElement('style'); st.textContent=`.cheat-btn{background:linear-gradient(135deg,#2a2a4a,#1a1a2e);border:1px solid #3a3a5a;color:#e0e0e0;padding:.6rem .75rem;border-radius:6px;cursor:pointer;font-size:.75rem;transition:all .15s;text-align:center;}.cheat-btn:hover{border-color:#e74c3c;background:linear-gradient(135deg,#3a2a2a,#2a1a1a);transform:translateY(-1px);}.cheat-btn:active{transform:translateY(0);}`; document.head.appendChild(st); o.querySelectorAll('.cheat-btn').forEach(b=>b.addEventListener('click',()=>executeCheat(b.dataset.action))); document.addEventListener('keydown',e=>{ if(e.code==='F1'){e.preventDefault();toggleCheatMenu();} if(e.code==='F2'){e.preventDefault();executeCheat('money1k');} if(e.code==='F3'){e.preventDefault();executeCheat('fillShelves');} }); }
-function toggleCheatMenu(){ cheatMenuOpen=!cheatMenuOpen; const o=document.getElementById('cheatMenu'); if(o){ o.style.display=cheatMenuOpen?'block':'none'; if(cheatMenuOpen)showNotification('🔧 Cheat Menu (F1)','warning'); } }
-function executeCheat(a){ const sm=GameState.supermarket; switch(a){ case'money1k':sm.money+=100000;showNotification('💰 +1.000€','success');break; case'money10k':sm.money+=1000000;showNotification('💰 +10.000€','success');break; case'money100k':sm.money+=10000000;showNotification('💰 +100.000€','success');break; case'fillShelves':sm.shelves.forEach(s=>{s.quantity=s.maxQuantity; if(s.productMesh)s.productMesh.scale.setScalar(1);});showNotification('📦 Filled!','success');break; case'maxRep':sm.reputation=100;showNotification('⭐ Rep: 100','success');break; case'unlockAll':if(!sm.upgrades)sm.upgrades=[];Upgrades.forEach(u=>{if(!sm.upgrades.includes(u.id))sm.upgrades.push(u.id);});showNotification('🔓 All unlocked','success');break; case'hireAll':['cashier','stocker','cleaner','manager','security'].forEach((r,i)=>{if(sm.employees.length<5&&!sm.employees.some(e=>e.role===r)){const ro=EmployeeRoles.find(x=>x.id===r);sm.employees.push({name:['Test-Cashier','Test-Stocker','Test-Cleaner','Test-Manager','Test-Security'][i],role:r,skill:1,mood:100,salary:ro.baseSalary,hours:40,efficiency:1,fatigue:0});}});showNotification('👥 All hired','success');break; case'setTimeDay':sm.time=600;showNotification('☀️ 10:00','info');break; case'setTimeNight':sm.time=1260;showNotification('🌙 21:00','info');break; case'skipDay':sm.day++;sm.time=480;sm.dailyCustomers=0;sm.dailyRevenue=0;generateDailyCustomers();showNotification('⏭️ Day '+sm.day,'info');break; case'freeShopping':sm.money+=999999999;showNotification('🛒 Infinite €','success');break; case'maxSkills':sm.employees.forEach(e=>{e.skill=1;e.mood=100;e.efficiency=1;e.fatigue=0;});showNotification('📚 Max skills','success');break; case'spawnCustomers':for(let i=0;i<10;i++)simulateCustomerPurchase();showNotification('👥 10 customers','success');break; case'godMode':case'speedBoost':case'noClip':showNotification('Not implemented','info');break; case'resetPos':if(character){character.group.position.set(0,character.options.height*0.5,-20);GameState.camera.yaw=0;GameState.camera.pitch=0;}showNotification('🔄 Reset','info');break; } updateSupermarketHUD(); }
-setupCheatMenu();
+// ============ VERSION BADGE ============
+function createVersionBadge() {
+  const badge = document.createElement('div');
+  badge.id = 'versionBadge';
+  badge.style.cssText = `position:fixed;top:10px;right:10px;background:rgba(0,0,0,0.7);color:#4ecdc4;padding:4px 8px;border-radius:4px;font-family:monospace;font-size:12px;z-index:1000;pointer-events:none;`;
+  badge.textContent = 'v67';
+  document.body.appendChild(badge);
+}
 
 // ============ ANIMATION LOOP ============
 let fpsCounter=0,fpsTime=0,currentFPS=0; function animate(){ requestAnimationFrame(animate); const delta=Math.min(clock.getDelta(),0.1); if(GameState.currentScreen==='game'&&!GameState.isPaused){ updateMovement(delta); updateSupermarket(delta); } if(character&&GameState.currentScreen!=='game') character.update(delta,{moveX:0,moveZ:0,sprint:false,crouch:false}); renderer.render(scene,camera); if(GameState.settings.showFPS){ fpsCounter++; fpsTime+=delta; if(fpsTime>=1){ currentFPS=fpsCounter; fpsCounter=0; fpsTime=0; } } }
