@@ -67,7 +67,8 @@ Du startest mit €5.000, einem leeren Laden und dem Ziel: **Baue dein Supermark
 ---
 
 ## 🌐 **Spielbar unter**
-**[https://cookiesehrschlau.github.io/Spiel-f-r-Mathe/](https://cookiesehrschlau.github.io/Spiel-f-r-Mathe/)**
+
+**[https://cookiesehrschlau.github.io/Spiel-f-r-Mathe/](https://cookiesehrschlau.github.io/Spiel-f-r-Mathe/)** (GitHub Pages)
 
 > **Hinweis:** GitHub Pages muss im Repository unter *Settings → Pages* aktiviert sein (Source: `main` branch, `/ (root)`).
 
