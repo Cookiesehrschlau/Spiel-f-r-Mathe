@@ -577,7 +577,6 @@ window.updateSupermarket = updateSupermarket;
 window.updateSupermarketHUD = updateSupermarketHUD;
 window.animate = animate;
 window.SimpleCharacter = SimpleCharacter;
-window.RealisticCharacter = RealisticCharacter;
 window.ProductCatalog = ProductCatalog;
 window.ProductById = ProductById;
 window.EmployeeRoles = EmployeeRoles;
