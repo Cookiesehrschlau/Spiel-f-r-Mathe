@@ -110,6 +110,7 @@
     .loading-progress { height: 100%; background: linear-gradient(90deg, #4ecdc4, #44a08d, #2ecc71); width: 0%; border-radius: 3px; transition: width 0.1s; box-shadow: 0 0 10px rgba(78, 205, 196, 0.6); }
     .loading-percent { font-size: 2.5rem; font-weight: 700; font-family: monospace; color: #4ecdc4; margin: 0.5rem 0; text-shadow: 0 0 20px rgba(78, 205, 196, 0.5); }
     .loading-stage { font-size: 0.9rem; color: #888; margin-bottom: 1rem; min-height: 1.3rem; font-family: monospace; }
+    .loading-detail { font-size: 0.75rem; color: #4ecdc4; margin-bottom: 1rem; min-height: 1.2rem; font-family: monospace; opacity: 0.8; }
     .loading-tip { margin-top: 1.5rem; color: #555; font-size: 0.85rem; font-style: italic; max-width: 500px; text-align: center; line-height: 1.5; }
     .loading-logo { font-size: 3rem; margin-bottom: 0.5rem; animation: pulse 2s ease-in-out infinite; }
     @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02); } }
@@ -181,6 +182,7 @@
     <h1>Supermarkt Simulator</h1>
     <div class="loading-percent" id="loadPercent">0%</div>
     <div class="loading-stage" id="loadStage">Initialisiere...</div>
+    <div class="loading-detail" id="loadDetail">Warte auf Start...</div>
     <div class="loading-spinner" id="loadSpinner">
       <div class="spinner-ring"></div>
       <div class="spinner-ring" style="animation-delay: -0.5s;"></div>

@@ -1,7 +1,7 @@
-// Supermarkt Simulator - v69: Fixed async loading with rotating spinner
+// Supermarkt Simulator - v70: Immediate menu, detailed async loading on button click
 import * as THREE from 'three';
 
-const VERSION = 'v69';
+const VERSION = 'v70';
 
 const GameState = {
   currentScreen: 'mainMenu',
@@ -20,6 +20,7 @@ let scene, camera, renderer, character, clock;
 let raycaster, pointerLockEnabled = false;
 const inputState = { moveX: 0, moveZ: 0, sprint: false, crouch: false, jump: false, interact: false, flyUp: false, flyDown: false };
 
+// Minimal product catalog for faster loading
 const ProductCatalog = [
   { id: 'apple', name: 'Äpfel', category: 'produce', buyPrice: 80, sellPrice: 150, weight: 0.2, icon: '🍎', perishable: true, shelfLife: 7 },
   { id: 'banana', name: 'Bananen', category: 'produce', buyPrice: 60, sellPrice: 120, weight: 0.15, icon: '🍌', perishable: true, shelfLife: 5 },
@@ -36,131 +37,114 @@ const ProductCatalog = [
   { id: 'eggs', name: 'Eier 10er', category: 'dairy', buyPrice: 180, sellPrice: 279, weight: 0.6, icon: '🥚', perishable: true, shelfLife: 14 },
   { id: 'bread', name: 'Vollkornbrot', category: 'bakery', buyPrice: 120, sellPrice: 229, weight: 0.5, icon: '🍞', perishable: true, shelfLife: 3 },
   { id: 'bun', name: 'Brötchen 6er', category: 'bakery', buyPrice: 90, sellPrice: 169, weight: 0.3, icon: '🥖', perishable: true, shelfLife: 2 },
-  { id: 'croissant', name: 'Croissants 4er', category: 'bakery', buyPrice: 110, sellPrice: 199, weight: 0.2, icon: '🥐', perishable: true, shelfLife: 2 },
   { id: 'chicken', name: 'Hähnchenbrust 500g', category: 'meat', buyPrice: 350, sellPrice: 599, weight: 0.5, icon: '🍗', perishable: true, shelfLife: 4 },
   { id: 'beef', name: 'Rinderhack 500g', category: 'meat', buyPrice: 400, sellPrice: 699, weight: 0.5, icon: '🥩', perishable: true, shelfLife: 3 },
   { id: 'salami', name: 'Salami 150g', category: 'meat', buyPrice: 150, sellPrice: 269, weight: 0.15, icon: '🥩', perishable: true, shelfLife: 14 },
-  { id: 'ham', name: 'Kochschinken 100g', category: 'meat', buyPrice: 120, sellPrice: 219, weight: 0.1, icon: '🍖', perishable: true, shelfLife: 7 },
   { id: 'water', name: 'Wasser 1.5L', category: 'drinks', buyPrice: 30, sellPrice: 69, weight: 1.5, icon: '💧', perishable: false, shelfLife: 365 },
   { id: 'cola', name: 'Cola 1L', category: 'drinks', buyPrice: 70, sellPrice: 149, weight: 1.0, icon: '🥤', perishable: false, shelfLife: 180 },
   { id: 'juice', name: 'Orangensaft 1L', category: 'drinks', buyPrice: 100, sellPrice: 189, weight: 1.0, icon: '🧃', perishable: true, shelfLife: 30 },
-  { id: 'beer', name: 'Bier 6x0.5L', category: 'drinks', buyPrice: 350, sellPrice: 599, weight: 3.5, icon: '🍺', perishable: false, shelfLife: 180 },
-  { id: 'wine', name: 'Rotwein 0.75L', category: 'drinks', buyPrice: 400, sellPrice: 799, weight: 1.2, icon: '🍷', perishable: false, shelfLife: 365 },
   { id: 'pasta', name: 'Nudeln 500g', category: 'pantry', buyPrice: 70, sellPrice: 139, weight: 0.5, icon: '🍝', perishable: false, shelfLife: 365 },
   { id: 'rice', name: 'Reis 1kg', category: 'pantry', buyPrice: 120, sellPrice: 219, weight: 1.0, icon: '🍚', perishable: false, shelfLife: 365 },
-  { id: 'flour', name: 'Mehl 1kg', category: 'pantry', buyPrice: 50, sellPrice: 99, weight: 1.0, icon: '🌾', perishable: false, shelfLife: 180 },
-  { id: 'sugar', name: 'Zucker 1kg', category: 'pantry', buyPrice: 80, sellPrice: 149, weight: 1.0, icon: '🍬', perishable: false, shelfLife: 365 },
-  { id: 'oil', name: 'Sonnenblumenöl 1L', category: 'pantry', buyPrice: 180, sellPrice: 329, weight: 1.0, icon: '🫒', perishable: false, shelfLife: 365 },
   { id: 'chips', name: 'Kartoffelchips 200g', category: 'snacks', buyPrice: 100, sellPrice: 199, weight: 0.2, icon: '🍟', perishable: false, shelfLife: 90 },
   { id: 'chocolate', name: 'Schokolade 100g', category: 'snacks', buyPrice: 80, sellPrice: 159, weight: 0.1, icon: '🍫', perishable: false, shelfLife: 180 },
-  { id: 'cookies', name: 'Kekse 200g', category: 'snacks', buyPrice: 90, sellPrice: 179, weight: 0.2, icon: '🍪', perishable: false, shelfLife: 120 },
-  { id: 'icecream', name: 'Eiscreme 500ml', category: 'snacks', buyPrice: 200, sellPrice: 379, weight: 0.5, icon: '🍦', perishable: true, shelfLife: 30 },
   { id: 'soap', name: 'Flüssigseife 500ml', category: 'household', buyPrice: 150, sellPrice: 279, weight: 0.5, icon: '🧴', perishable: false, shelfLife: 365 },
-  { id: 'shampoo', name: 'Shampoo 250ml', category: 'household', buyPrice: 200, sellPrice: 369, weight: 0.25, icon: '🧴', perishable: false, shelfLife: 365 },
-  { id: 'toothpaste', name: 'Zahnpasta 75ml', category: 'household', buyPrice: 120, sellPrice: 229, weight: 0.1, icon: '🦷', perishable: false, shelfLife: 365 },
-  { id: 'detergent', name: 'Waschmittel 1.5L', category: 'household', buyPrice: 350, sellPrice: 599, weight: 1.5, icon: '🧺', perishable: false, shelfLife: 365 },
-  { id: 'toilet_paper', name: 'Toilettenpapier 8 Rollen', category: 'household', buyPrice: 250, sellPrice: 449, weight: 0.8, icon: '🧻', perishable: false, shelfLife: 365 },
   { id: 'pizza', name: 'Pizza Salami', category: 'frozen', buyPrice: 250, sellPrice: 449, weight: 0.4, icon: '🍕', perishable: true, shelfLife: 60 },
   { id: 'fries', name: 'Pommes frites 1kg', category: 'frozen', buyPrice: 150, sellPrice: 279, weight: 1.0, icon: '🍟', perishable: true, shelfLife: 90 },
-  { id: 'veggies_frozen', name: 'Gemüse-Mix 1kg', category: 'frozen', buyPrice: 180, sellPrice: 329, weight: 1.0, icon: '🥦', perishable: true, shelfLife: 120 },
 ];
 const ProductById = {}; ProductCatalog.forEach(p => ProductById[p.id] = p);
 
 const EmployeeRoles = [ { id: 'cashier', name: 'Kassierer', baseSalary: 1200, icon: '💳' }, { id: 'stocker', name: 'Regalauffüller', baseSalary: 1100, icon: '📦' }, { id: 'cleaner', name: 'Reinigungskraft', baseSalary: 1000, icon: '🧹' }, { id: 'manager', name: 'Filialleiter', baseSalary: 2000, icon: '👔' }, { id: 'security', name: 'Sicherheit', baseSalary: 1300, icon: '🛡️' } ];
-const EmployeeNames = ['Anna','Bernd','Claudia','Dieter','Elke','Frank','Gabi','Hans','Inge','Jörg','Karin','Lutz','Monika','Norbert','Olga','Peter','Renate','Stefan','Tanja','Uwe'];
 
 const Upgrades = [
   { id: 'bigger_store', name: 'Größere Filiale', desc: 'Mehr Regalplatz (+50% Kapazität)', cost: 50000, category: 'store', req: { reputation: 20 }, effect: () => { GameState.supermarket.shelves.forEach(s => s.maxQuantity = Math.round(s.maxQuantity * 1.5)); }},
   { id: 'better_lightning', name: 'Bessere Beleuchtung', desc: 'Kunden bleiben länger (+10% Umsatz)', cost: 15000, category: 'store', req: { reputation: 10 }, effect: () => { GameState.supermarket.reputation += 5; }},
   { id: 'ac_system', name: 'Klimaanlage', desc: 'Mitarbeiter effizienter (+15% Speed)', cost: 25000, category: 'store', req: { reputation: 30 }, effect: () => { GameState.supermarket.employees.forEach(e => e.efficiency *= 1.15); }},
   { id: 'self_checkout', name: 'SB-Kassen', desc: '2 Selbstbedienungskassen', cost: 30000, category: 'equipment', req: { reputation: 25 }, effect: () => {} },
-  { id: 'better_scanners', name: 'Schnellere Scanner', desc: 'Kassieren 25% schneller', cost: 12000, category: 'equipment', req: { reputation: 15 }, effect: () => {} },
   { id: 'cooling_system', name: 'Profikühlung', desc: 'Verderb um 50% reduziert', cost: 40000, category: 'equipment', req: { reputation: 35 }, effect: () => {} },
   { id: 'local_ads', name: 'Lokale Werbung', desc: 'Täglich +5 Kunden', cost: 5000, category: 'marketing', req: { reputation: 5 }, effect: () => {} },
   { id: 'loyalty_card', name: 'Treuekarte', desc: 'Kunden kommen öfter (+20% Wiederkehr)', cost: 20000, category: 'marketing', req: { reputation: 40 }, effect: () => {} },
-  { id: 'online_shop', name: 'Online-Shop', desc: 'Zusätzliche Einnahmen €200/Tag', cost: 50000, category: 'marketing', req: { reputation: 50 }, effect: () => {} },
   { id: 'training_room', name: 'Schulungsraum', desc: 'Mitarbeiter lernen 2x schneller', cost: 15000, category: 'staff', req: { reputation: 20 }, effect: () => {} },
   { id: 'break_room', name: 'Pausenraum', desc: 'Mitarbeiter-Laune +20%', cost: 10000, category: 'staff', req: { reputation: 15 }, effect: () => {} },
   { id: 'hire_manager', name: 'Filialleiter einstellen', desc: 'Auto-Management, Marketing +10%', cost: 80000, category: 'staff', req: { reputation: 60 }, effect: () => {} },
 ];
 
-class RealisticCharacter {
+// ============ SIMPLE CHARACTER (no complex skeleton) ============
+class SimpleCharacter {
   constructor(options = {}) {
-    this.options = { height: options.height || 1.75, skinTone: options.skinTone || 0, hairStyle: options.hairStyle || 0, hairColor: options.hairColor || 0, eyeColor: options.eyeColor || 0, shirtStyle: options.shirtStyle || 0, shirtColor: options.shirtColor || 0, pantsStyle: options.pantsStyle || 0, pantsColor: options.pantsColor || 0, shoesStyle: options.shoesStyle || 0, shoesColor: options.shoesColor || 0 };
-    this.group = new THREE.Group(); this.group.name = 'playerCharacter';
-    this.bones = { hips: null, spine: null, spine1: null, spine2: null, neck: null, head: null, leftShoulder: null, leftArm: null, leftForearm: null, leftHand: null, rightShoulder: null, rightArm: null, rightForearm: null, rightHand: null, leftThigh: null, leftShin: null, leftFoot: null, leftToes: null, rightThigh: null, rightShin: null, rightFoot: null, rightToes: null };
-    this.meshes = {}; this.materials = {}; this.createMaterials(); this.createSkeleton(); this.createBodyMeshes(); this.setupAnimationMixer();
+    this.options = { height: options.height || 1.75 };
+    this.group = new THREE.Group();
+    this.group.name = 'playerCharacter';
+    this.createMeshes();
     this.group.position.y = this.options.height * 0.5;
   }
-  createMaterials() {
-    const skinTones = [ {color:0xFDF2E9}, {color:0xE8C4A0}, {color:0xD4A574}, {color:0xC68642}, {color:0x8D5524}, {color:0x5D4037} ];
-    const hairColors = [ 0x1A1A1A, 0x2C1B1B, 0x3D2B1F, 0x5D4E37, 0x8B6914, 0xC9B037, 0xE8D4A0, 0xF0E68C, 0xFFF8DC, 0x8B0000, 0xA52A2A, 0xCD5C5C, 0xFF6347, 0x4B0082, 0x8A2BE2 ];
-    const eyeColors = [ 0x8B4513, 0xA0522D, 0xD2691E, 0xCD853F, 0x4682B4, 0x5F9EA0, 0x87CEEB, 0x00BFFF, 0x2E8B57, 0x32CD32, 0xDAA520, 0xF4A460 ];
-    const shirtColors = [ 0xFFFFFF, 0xF5F5F5, 0xE0E0E0, 0xD3D3D3, 0x4682B4, 0x5F9EA0, 0x87CEEB, 0x00BFFF, 0x2E8B57, 0x32CD32, 0xDC143C, 0xFF6347, 0xFFD700, 0xFFA500, 0x9370DB, 0x2F4F4F ];
-    const pantsColors = [ 0x1A1A2E, 0x2C2C44, 0x3D3D5C, 0x4A4A4A, 0x5A5A5A, 0x696969, 0x3D2B1F, 0x5D4E37, 0x2F4F4F, 0x4B0082 ];
-    const shoeColors = [ 0x1A1A1A, 0x2F2F2F, 0x3D3D3D, 0x3D2B1F, 0x5D4E37, 0xFFFFFF, 0xF5F5F5, 0x4682B4, 0xDC143C ];
-    const skin = skinTones[this.options.skinTone] || skinTones[0];
-    const hair = hairColors[this.options.hairColor] || hairColors[0];
-    const eyes = eyeColors[this.options.eyeColor] || eyeColors[0];
-    const shirt = shirtColors[this.options.shirtColor] || shirtColors[0];
-    const pants = pantsColors[this.options.pantsColor] || pantsColors[0];
-    const shoes = shoeColors[this.options.shoesColor] || shoeColors[0];
-    this.materials = { skin: new THREE.MeshStandardMaterial({color:skin.color, roughness:0.7, metalness:0.05}), hair: new THREE.MeshStandardMaterial({color:hair, roughness:0.9}), eyes: new THREE.MeshStandardMaterial({color:eyes, roughness:0.3}), eyeWhite: new THREE.MeshStandardMaterial({color:0xFFFFFF, roughness:0.5}), pupil: new THREE.MeshStandardMaterial({color:0x000000, roughness:0.1}), shirt: new THREE.MeshStandardMaterial({color:shirt, roughness:0.8}), pants: new THREE.MeshStandardMaterial({color:pants, roughness:0.85}), shoes: new THREE.MeshStandardMaterial({color:shoes, roughness:0.6, metalness:0.1}) };
+  createMeshes() {
+    const mat = new THREE.MeshStandardMaterial({ color: 0xFDF2E9, roughness: 0.7, metalness: 0.05 });
+    const shirtMat = new THREE.MeshStandardMaterial({ color: 0x4ecdc4, roughness: 0.8 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x2C3E50, roughness: 0.85 });
+    const shoeMat = new THREE.MeshStandardMaterial({ color: 0x1A1A1A, roughness: 0.6 });
+    
+    // Body (capsule)
+    const bodyGeo = new THREE.CapsuleGeometry(0.35, 1.0, 8, 16);
+    this.body = new THREE.Mesh(bodyGeo, mat);
+    this.body.position.y = 1.0;
+    this.body.castShadow = true;
+    this.group.add(this.body);
+    
+    // Head
+    const headGeo = new THREE.SphereGeometry(0.24, 16, 16);
+    this.head = new THREE.Mesh(headGeo, mat);
+    this.head.position.y = 1.85;
+    this.head.castShadow = true;
+    this.group.add(this.head);
+    
+    // Torso (shirt)
+    const torsoGeo = new THREE.CapsuleGeometry(0.38, 0.65, 8, 16);
+    this.torso = new THREE.Mesh(torsoGeo, shirtMat);
+    this.torso.position.y = 1.2;
+    this.torso.castShadow = true;
+    this.group.add(this.torso);
+    
+    // Legs
+    const legGeo = new THREE.CylinderGeometry(0.12, 0.1, 0.85, 8);
+    this.leftLeg = new THREE.Mesh(legGeo, pantsMat);
+    this.leftLeg.position.set(-0.15, 0.42, 0);
+    this.leftLeg.castShadow = true;
+    this.group.add(this.leftLeg);
+    this.rightLeg = new THREE.Mesh(legGeo, pantsMat);
+    this.rightLeg.position.set(0.15, 0.42, 0);
+    this.rightLeg.castShadow = true;
+    this.group.add(this.rightLeg);
+    
+    // Arms
+    const armGeo = new THREE.CylinderGeometry(0.08, 0.06, 0.65, 8);
+    this.leftArm = new THREE.Mesh(armGeo, mat);
+    this.leftArm.position.set(-0.45, 1.3, 0);
+    this.leftArm.rotation.z = 0.3;
+    this.leftArm.castShadow = true;
+    this.group.add(this.leftArm);
+    this.rightArm = new THREE.Mesh(armGeo, mat);
+    this.rightArm.position.set(0.45, 1.3, 0);
+    this.rightArm.rotation.z = -0.3;
+    this.rightArm.castShadow = true;
+    this.group.add(this.rightArm);
   }
-  createSkeleton() {
-    const h = this.options.height;
-    const p = { head:h*0.137, neck:h*0.045, torso:h*0.37, pelvis:h*0.11, upperLeg:h*0.26, lowerLeg:h*0.26, foot:h*0.045, upperArm:h*0.19, lowerArm:h*0.17, hand:h*0.065, shoulderWidth:h*0.25, hipWidth:h*0.20, headSize:h*0.137 };
-    this.bones.hips = new THREE.Group(); this.bones.hips.name='hips'; this.bones.hips.position.y = p.pelvis+p.upperLeg+p.lowerLeg+p.foot; this.group.add(this.bones.hips);
-    this.bones.spine = new THREE.Group(); this.bones.spine.name='spine'; this.bones.spine.position.y = p.pelvis*0.3; this.bones.hips.add(this.bones.spine);
-    this.bones.spine1 = new THREE.Group(); this.bones.spine1.name='spine1'; this.bones.spine1.position.y = p.torso*0.33; this.bones.spine.add(this.bones.spine1);
-    this.bones.spine2 = new THREE.Group(); this.bones.spine2.name='spine2'; this.bones.spine2.position.y = p.torso*0.33; this.bones.spine1.add(this.bones.spine2);
-    this.bones.neck = new THREE.Group(); this.bones.neck.name='neck'; this.bones.neck.position.y = p.torso*0.34; this.bones.spine2.add(this.bones.neck);
-    this.bones.head = new THREE.Group(); this.bones.head.name='head'; this.bones.head.position.y = p.neck+p.head*0.5; this.bones.neck.add(this.bones.head);
-    this.bones.leftShoulder = new THREE.Group(); this.bones.leftShoulder.name='leftShoulder'; this.bones.leftShoulder.position.set(-p.shoulderWidth*0.5, p.torso*0.9, 0); this.bones.spine2.add(this.bones.leftShoulder);
-    this.bones.rightShoulder = new THREE.Group(); this.bones.rightShoulder.name='rightShoulder'; this.bones.rightShoulder.position.set(p.shoulderWidth*0.5, p.torso*0.9, 0); this.bones.spine2.add(this.bones.rightShoulder);
-    this.bones.leftArm = new THREE.Group(); this.bones.leftArm.name='leftArm'; this.bones.leftArm.position.y = -p.upperArm*0.5; this.bones.leftShoulder.add(this.bones.leftArm);
-    this.bones.leftForearm = new THREE.Group(); this.bones.leftForearm.name='leftForearm'; this.bones.leftForearm.position.y = -p.upperArm*0.5; this.bones.leftArm.add(this.bones.leftForearm);
-    this.bones.leftHand = new THREE.Group(); this.bones.leftHand.name='leftHand'; this.bones.leftHand.position.y = -p.lowerArm*0.5; this.bones.leftForearm.add(this.bones.leftHand);
-    this.bones.rightArm = new THREE.Group(); this.bones.rightArm.name='rightArm'; this.bones.rightArm.position.y = -p.upperArm*0.5; this.bones.rightShoulder.add(this.bones.rightArm);
-    this.bones.rightForearm = new THREE.Group(); this.bones.rightForearm.name='rightForearm'; this.bones.rightForearm.position.y = -p.upperArm*0.5; this.bones.rightArm.add(this.bones.rightForearm);
-    this.bones.rightHand = new THREE.Group(); this.bones.rightHand.name='rightHand'; this.bones.rightHand.position.y = -p.lowerArm*0.5; this.bones.rightForearm.add(this.bones.rightHand);
-    this.bones.leftThigh = new THREE.Group(); this.bones.leftThigh.name='leftThigh'; this.bones.leftThigh.position.set(-p.hipWidth*0.5, -p.pelvis*0.5, 0); this.bones.hips.add(this.bones.leftThigh);
-    this.bones.leftShin = new THREE.Group(); this.bones.leftShin.name='leftShin'; this.bones.leftShin.position.y = -p.upperLeg; this.bones.leftThigh.add(this.bones.leftShin);
-    this.bones.leftFoot = new THREE.Group(); this.bones.leftFoot.name='leftFoot'; this.bones.leftFoot.position.y = -p.lowerLeg; this.bones.leftShin.add(this.bones.leftFoot);
-    this.bones.leftToes = new THREE.Group(); this.bones.leftToes.name='leftToes'; this.bones.leftToes.position.set(0, -p.foot*0.5, p.foot*0.4); this.bones.leftFoot.add(this.bones.leftToes);
-    this.bones.rightThigh = new THREE.Group(); this.bones.rightThigh.name='rightThigh'; this.bones.rightThigh.position.set(p.hipWidth*0.5, -p.pelvis*0.5, 0); this.bones.hips.add(this.bones.rightThigh);
-    this.bones.rightShin = new THREE.Group(); this.bones.rightShin.name='rightShin'; this.bones.rightShin.position.y = -p.upperLeg; this.bones.rightThigh.add(this.bones.rightShin);
-    this.bones.rightFoot = new THREE.Group(); this.bones.rightFoot.name='rightFoot'; this.bones.rightFoot.position.y = -p.lowerLeg; this.bones.rightShin.add(this.bones.rightFoot);
-    this.bones.rightToes = new THREE.Group(); this.bones.rightToes.name='rightToes'; this.bones.rightToes.position.set(0, -p.foot*0.5, p.foot*0.4); this.bones.rightFoot.add(this.bones.rightToes);
-    this.proportions = p;
+  getEyePosition() {
+    const ep = new THREE.Vector3(0, 1.9, 0.2);
+    this.head.getWorldPosition(ep);
+    return ep;
   }
-  createBodyMeshes() { const p=this.proportions; const m=this.materials; const tapered=(rt,rb,h)=>new THREE.CylinderGeometry(rt,rb,h,8);
-    this.meshes.hips = new THREE.Mesh(tapered(p.hipWidth*0.6,p.hipWidth*0.5,p.pelvis), m.pants); this.meshes.hips.position.y=p.pelvis*0.5; this.meshes.hips.castShadow=true; this.bones.hips.add(this.meshes.hips);
-    this.meshes.lowerTorso = new THREE.Mesh(tapered(p.shoulderWidth*0.35,p.hipWidth*0.5,p.torso*0.4), m.shirt); this.meshes.lowerTorso.position.y=p.pelvis+p.torso*0.2; this.meshes.lowerTorso.castShadow=true; this.bones.spine.add(this.meshes.lowerTorso);
-    this.meshes.midTorso = new THREE.Mesh(tapered(p.shoulderWidth*0.4,p.shoulderWidth*0.35,p.torso*0.3), m.shirt); this.meshes.midTorso.position.y=p.pelvis+p.torso*0.55; this.meshes.midTorso.castShadow=true; this.bones.spine1.add(this.meshes.midTorso);
-    this.meshes.upperTorso = new THREE.Mesh(tapered(p.shoulderWidth*0.45,p.shoulderWidth*0.4,p.torso*0.3), m.shirt); this.meshes.upperTorso.position.y=p.pelvis+p.torso*0.85; this.meshes.upperTorso.castShadow=true; this.bones.spine2.add(this.meshes.upperTorso);
-    this.meshes.neck = new THREE.Mesh(tapered(p.headSize*0.4,p.headSize*0.35,p.neck), m.skin); this.meshes.neck.position.y=p.neck*0.5; this.meshes.neck.castShadow=true; this.bones.neck.add(this.meshes.neck);
-    const headGeo = new THREE.SphereGeometry(p.headSize*0.5,32,32); headGeo.scale(1,1.1,0.9); this.meshes.head = new THREE.Mesh(headGeo, m.skin); this.meshes.head.position.y=p.headSize*0.55; this.meshes.head.scale.y=1.1; this.meshes.head.castShadow=true; this.bones.head.add(this.meshes.head);
-    this.createFace(p,m); this.createHair(p,m);
-    const shoulderGeo = new THREE.SphereGeometry(p.headSize*0.25,16,16); this.meshes.leftShoulder = new THREE.Mesh(shoulderGeo, m.shirt); this.meshes.leftShoulder.position.set(-p.shoulderWidth*0.5,0,0); this.meshes.leftShoulder.castShadow=true; this.bones.leftShoulder.add(this.meshes.leftShoulder); this.meshes.rightShoulder = new THREE.Mesh(shoulderGeo, m.shirt); this.meshes.rightShoulder.position.set(p.shoulderWidth*0.5,0,0); this.meshes.rightShoulder.castShadow=true; this.bones.rightShoulder.add(this.meshes.rightShoulder);
-    this.createArm('left',p,m); this.createArm('right',p,m); this.createLeg('left',p,m); this.createLeg('right',p,m);
+  update(delta, input) {
+    if (input.moveX !== 0 || input.moveZ !== 0) {
+      const t = Date.now() * 0.01;
+      this.leftArm.rotation.x = Math.sin(t) * 0.5;
+      this.rightArm.rotation.x = Math.sin(t + Math.PI) * 0.5;
+      this.leftLeg.rotation.x = Math.sin(t + Math.PI) * 0.4;
+      this.rightLeg.rotation.x = Math.sin(t) * 0.4;
+    }
   }
-  createFace(p,m){ const eWG=new THREE.SphereGeometry(p.headSize*0.065,16,16); eWG.scale(1.3,1,0.6); this.meshes.leftEyeWhite=new THREE.Mesh(eWG,m.eyeWhite); this.meshes.leftEyeWhite.position.set(-p.headSize*0.18,p.headSize*0.1,p.headSize*0.45); this.meshes.leftEyeWhite.rotation.y=0.15; this.bones.head.add(this.meshes.leftEyeWhite); this.meshes.rightEyeWhite=new THREE.Mesh(eWG,m.eyeWhite); this.meshes.rightEyeWhite.position.set(p.headSize*0.18,p.headSize*0.1,p.headSize*0.45); this.meshes.rightEyeWhite.rotation.y=-0.15; this.bones.head.add(this.meshes.rightEyeWhite); const pG=new THREE.SphereGeometry(p.headSize*0.035,12,12); pG.scale(1,1,0.5); this.meshes.leftPupil=new THREE.Mesh(pG,m.pupil); this.meshes.leftPupil.position.set(-p.headSize*0.18,p.headSize*0.1,p.headSize*0.48); this.bones.head.add(this.meshes.leftPupil); this.meshes.rightPupil=new THREE.Mesh(pG,m.pupil); this.meshes.rightPupil.position.set(p.headSize*0.18,p.headSize*0.1,p.headSize*0.48); this.bones.head.add(this.meshes.rightPupil); const bG=new THREE.BoxGeometry(p.headSize*0.22,p.headSize*0.02,p.headSize*0.02); const bM=new THREE.MeshStandardMaterial({color:m.hair.color,roughness:0.9}); this.meshes.leftBrow=new THREE.Mesh(bG,bM); this.meshes.leftBrow.position.set(-p.headSize*0.18,p.headSize*0.22,p.headSize*0.44); this.bones.head.add(this.meshes.leftBrow); this.meshes.rightBrow=new THREE.Mesh(bG,bM); this.meshes.rightBrow.position.set(p.headSize*0.18,p.headSize*0.22,p.headSize*0.44); this.bones.head.add(this.meshes.rightBrow); const nG=new THREE.ConeGeometry(p.headSize*0.035,p.headSize*0.12,8); this.meshes.nose=new THREE.Mesh(nG,m.skin); this.meshes.nose.position.set(0,0,p.headSize*0.48); this.meshes.nose.rotation.x=-Math.PI/2; this.bones.head.add(this.meshes.nose); const mG=new THREE.BoxGeometry(p.headSize*0.1,p.headSize*0.015,p.headSize*0.02); const mM=new THREE.MeshStandardMaterial({color:0x8B4513,roughness:0.8}); this.meshes.mouth=new THREE.Mesh(mG,mM); this.meshes.mouth.position.set(0,-p.headSize*0.15,p.headSize*0.45); this.bones.head.add(this.meshes.mouth); const eG=new THREE.SphereGeometry(p.headSize*0.05,12,12); eG.scale(0.6,1,0.3); this.meshes.leftEar=new THREE.Mesh(eG,m.skin); this.meshes.leftEar.position.set(-p.headSize*0.48,p.headSize*0.05,0); this.meshes.leftEar.rotation.y=Math.PI/2; this.bones.head.add(this.meshes.leftEar); this.meshes.rightEar=new THREE.Mesh(eG,m.skin); this.meshes.rightEar.position.set(p.headSize*0.48,p.headSize*0.05,0); this.meshes.rightEar.rotation.y=-Math.PI/2; this.bones.head.add(this.meshes.rightEar); }
-  createHair(p,m){ const styles=[{create:()=>this.createShortHair(p,m)},{create:()=>this.createMediumHair(p,m)},{create:()=>this.createLongHair(p,m)},{create:()=>this.createBuzzHair(p,m)},{create:()=>this.createCurlyHair(p,m)},{create:()=>this.createPonytailHair(p,m)}]; this.hairGroup=new THREE.Group(); this.hairGroup.name='hair'; styles[this.options.hairStyle]?.create(); this.bones.head.add(this.hairGroup); }
-  createShortHair(p,m){ const tG=new THREE.SphereGeometry(p.headSize*0.55,24,16,0,Math.PI*2,0,Math.PI*0.55); const t=new THREE.Mesh(tG,m.hair); t.position.y=p.headSize*0.15; t.scale.set(1.05,0.7,1.05); this.hairGroup.add(t); const sG=new THREE.SphereGeometry(p.headSize*0.52,16,12,0,Math.PI*2,Math.PI*0.3,Math.PI*0.7); const s=new THREE.Mesh(sG,m.hair); s.position.y=p.headSize*0.05; s.scale.set(1.02,0.8,1.02); this.hairGroup.add(s); const bG=new THREE.SphereGeometry(p.headSize*0.5,16,12,0,Math.PI*2,Math.PI*0.5,Math.PI*0.5); const b=new THREE.Mesh(bG,m.hair); b.position.y=0; b.scale.set(1.02,0.6,1.1); this.hairGroup.add(b); }
-  createMediumHair(p,m){ const bG=new THREE.SphereGeometry(p.headSize*0.58,24,16,0,Math.PI*2,0,Math.PI*0.65); const b=new THREE.Mesh(bG,m.hair); b.position.y=p.headSize*0.1; b.scale.set(1.08,0.8,1.1); this.hairGroup.add(b); const fG=new THREE.BoxGeometry(p.headSize*0.6,p.headSize*0.3,p.headSize*0.2); const f=new THREE.Mesh(fG,m.hair); f.position.set(0,p.headSize*0.25,p.headSize*0.45); f.rotation.x=-0.2; this.hairGroup.add(f); const b2G=new THREE.SphereGeometry(p.headSize*0.55,16,12,0,Math.PI*2,Math.PI*0.4,Math.PI*0.6); const b2=new THREE.Mesh(b2G,m.hair); b2.position.y=-p.headSize*0.05; b2.scale.set(1.05,1.2,1.15); this.hairGroup.add(b2); }
-  createLongHair(p,m){ const fG=new THREE.SphereGeometry(p.headSize*0.62,24,20,0,Math.PI*2,0,Math.PI*0.75); const f=new THREE.Mesh(fG,m.hair); f.position.y=p.headSize*0.05; f.scale.set(1.1,1.0,1.15); this.hairGroup.add(f); for(let i=0;i<8;i++){ const sG=new THREE.CapsuleGeometry(p.headSize*0.04,p.headSize*0.6,4,8); const s=new THREE.Mesh(sG,m.hair); const a=(i/8)*Math.PI*0.8-Math.PI*0.4; s.position.set(Math.sin(a)*p.headSize*0.55,-p.headSize*0.2,Math.cos(a)*p.headSize*0.55); s.rotation.x=0.1; this.hairGroup.add(s); } const bG=new THREE.BoxGeometry(p.headSize*0.7,p.headSize*0.35,p.headSize*0.15); const b=new THREE.Mesh(bG,m.hair); b.position.set(0,p.headSize*0.2,p.headSize*0.5); b.rotation.x=-0.15; this.hairGroup.add(b); }
-  createBuzzHair(p,m){ const bG=new THREE.SphereGeometry(p.headSize*0.51,24,16,0,Math.PI*2,0,Math.PI*0.5); const b=new THREE.Mesh(bG,m.hair); b.position.y=p.headSize*0.05; b.scale.set(1.01,0.3,1.01); this.hairGroup.add(b); }
-  createCurlyHair(p,m){ const bG=new THREE.SphereGeometry(p.headSize*0.6,20,16,0,Math.PI*2,0,Math.PI*0.6); const b=new THREE.Mesh(bG,m.hair); b.position.y=p.headSize*0.1; b.scale.set(1.15,0.9,1.15); this.hairGroup.add(b); for(let i=0;i<30;i++){ const cG=new THREE.TorusGeometry(p.headSize*(0.03+Math.random()*0.04),p.headSize*0.015,6,12); const c=new THREE.Mesh(cG,m.hair); const t=Math.random()*Math.PI*2, ph=Math.random()*Math.PI*0.6, r=p.headSize*(0.55+Math.random()*0.1); c.position.set(r*Math.sin(ph)*Math.cos(t),p.headSize*0.1+r*Math.cos(ph),r*Math.sin(ph)*Math.sin(t)); c.rotation.set(Math.random()*Math.PI,Math.random()*Math.PI,Math.random()*Math.PI); this.hairGroup.add(c); } }
-  createPonytailHair(p,m){ const bG=new THREE.SphereGeometry(p.headSize*0.53,24,16,0,Math.PI*2,0,Math.PI*0.5); const b=new THREE.Mesh(bG,m.hair); b.position.y=p.headSize*0.1; b.scale.set(1.03,0.5,1.03); this.hairGroup.add(b); const tG=new THREE.CapsuleGeometry(p.headSize*0.12,p.headSize*0.4,6,12); const t=new THREE.Mesh(tG,m.hair); t.position.set(0,-p.headSize*0.1,p.headSize*0.1); t.rotation.x=0.2; this.hairGroup.add(t); const tieG=new THREE.TorusGeometry(p.headSize*0.13,p.headSize*0.02,8,16); const tieM=new THREE.MeshStandardMaterial({color:0x8B0000,roughness:0.5}); const tie=new THREE.Mesh(tieG,tieM); tie.position.set(0,p.headSize*0.05,p.headSize*0.15); this.hairGroup.add(tie); }
-  createArm(side,p,m){ const isLeft=side==='left'; const sign=isLeft?1:-1; const armBone=isLeft?this.bones.leftArm:this.bones.rightArm; const foreBone=isLeft?this.bones.leftForearm:this.bones.rightForearm; const handBone=isLeft?this.bones.leftHand:this.bones.rightHand; const pre=isLeft?'left':'right'; const uG=tapered(p.headSize*0.16,p.headSize*0.13,p.upperArm); this.meshes[pre+'UpperArm']=new THREE.Mesh(uG,m.shirt); this.meshes[pre+'UpperArm'].position.y=-p.upperArm*0.5; this.meshes[pre+'UpperArm'].castShadow=true; armBone.add(this.meshes[pre+'UpperArm']); const fG=tapered(p.headSize*0.13,p.headSize*0.1,p.lowerArm); this.meshes[pre+'Forearm']=new THREE.Mesh(fG,m.skin); this.meshes[pre+'Forearm'].position.y=-p.lowerArm*0.5; this.meshes[pre+'Forearm'].castShadow=true; foreBone.add(this.meshes[pre+'Forearm']); const hG=new THREE.BoxGeometry(p.headSize*0.18,p.hand*0.5,p.headSize*0.09); this.meshes[pre+'Hand']=new THREE.Mesh(hG,m.skin); this.meshes[pre+'Hand'].position.y=-p.hand*0.25; this.meshes[pre+'Hand'].castShadow=true; handBone.add(this.meshes[pre+'Hand']); for(let i=0;i<4;i++){ const fg=tapered(p.headSize*0.02,p.headSize*0.015,p.hand*0.7); const fi=new THREE.Mesh(fg,m.skin); fi.position.set((i-1.5)*p.headSize*0.045,-p.hand*0.6,0); fi.rotation.x=0.1; handBone.add(fi); } const tG=tapered(p.headSize*0.025,p.headSize*0.015,p.hand*0.5); const th=new THREE.Mesh(tG,m.skin); th.position.set(sign*p.headSize*0.09,-p.hand*0.4,p.headSize*0.02); th.rotation.z=sign*-0.5; th.rotation.x=0.2; handBone.add(th); }
-  createLeg(side,p,m){ const isLeft=side==='left'; const thighBone=isLeft?this.bones.leftThigh:this.bones.rightThigh; const shinBone=isLeft?this.bones.leftShin:this.bones.rightShin; const footBone=isLeft?this.bones.leftFoot:this.bones.rightFoot; const toesBone=isLeft?this.bones.leftToes:this.bones.rightToes; const pre=isLeft?'left':'right'; const tG=tapered(p.headSize*0.22,p.headSize*0.18,p.upperLeg); this.meshes[pre+'Thigh']=new THREE.Mesh(tG,m.pants); this.meshes[pre+'Thigh'].position.y=-p.upperLeg*0.5; this.meshes[pre+'Thigh'].castShadow=true; thighBone.add(this.meshes[pre+'Thigh']); const sG=tapered(p.headSize*0.16,p.headSize*0.12,p.lowerLeg); this.meshes[pre+'Shin']=new THREE.Mesh(sG,m.pants); this.meshes[pre+'Shin'].position.y=-p.lowerLeg*0.5; this.meshes[pre+'Shin'].castShadow=true; shinBone.add(this.meshes[pre+'Shin']); const fG=new THREE.BoxGeometry(p.headSize*0.18,p.foot*0.5,p.headSize*0.3); this.meshes[pre+'Foot']=new THREE.Mesh(fG,m.shoes); this.meshes[pre+'Foot'].position.set(0,-p.foot*0.25,p.foot*0.15); this.meshes[pre+'Foot'].castShadow=true; footBone.add(this.meshes[pre+'Foot']); const t2G=new THREE.BoxGeometry(p.headSize*0.16,p.foot*0.3,p.foot*0.5); this.meshes[pre+'Toes']=new THREE.Mesh(t2G,m.shoes); this.meshes[pre+'Toes'].position.set(0,-p.foot*0.15,p.foot*0.5); this.meshes[pre+'Toes'].castShadow=true; toesBone.add(this.meshes[pre+'Toes']); }
-  setupAnimationMixer(){ this.mixer=new THREE.AnimationMixer(this.group); this.animationTime=0; this.currentAnimation='idle'; this.animationSpeed=1; this.animationBlend=0; this.targetAnimation='idle'; }
-  update(delta,input){ this.animationTime+=delta*this.animationSpeed; const moveSpeed=new THREE.Vector2(input.moveX,input.moveZ).length(); const isMoving=moveSpeed>0.1; const isSprinting=input.sprint&&isMoving; const isCrouching=input.crouch; if(isCrouching){this.targetAnimation='crouch';this.animationSpeed=0.5;}else if(isSprinting){this.targetAnimation='run';this.animationSpeed=1.8;}else if(isMoving){this.targetAnimation='walk';this.animationSpeed=1;}else{this.targetAnimation='idle';this.animationSpeed=1;} this.animationBlend=THREE.MathUtils.lerp(this.animationBlend,this.currentAnimation===this.targetAnimation?1:0,delta*8); if(this.animationBlend>0.99&&this.currentAnimation!==this.targetAnimation){this.currentAnimation=this.targetAnimation;} this.applyProceduralAnimation(input,moveSpeed); this.mixer.update(delta); }
-  applyProceduralAnimation(input,moveSpeed){ const t=this.animationTime; const p=this.proportions; const breath=Math.sin(t*2)*0.02; if(this.bones.spine)this.bones.spine.rotation.x=breath*0.5; if(this.bones.spine1)this.bones.spine1.rotation.x=breath*0.3; if(this.bones.spine2)this.bones.spine2.rotation.x=breath*0.2; if(this.bones.head){this.bones.head.rotation.y=Math.sin(t*0.7)*0.02; this.bones.head.rotation.x=Math.sin(t*1.1)*0.01;} if(this.currentAnimation==='idle'){ const shift=Math.sin(t*0.5)*0.03; this.bones.hips.rotation.z=shift; this.bones.hips.rotation.x=Math.sin(t*0.7)*0.02; const arm=Math.sin(t*0.8)*0.1; if(this.bones.leftArm)this.bones.leftArm.rotation.x=arm*0.5; if(this.bones.rightArm)this.bones.rightArm.rotation.x=-arm*0.5; if(this.bones.leftForearm)this.bones.leftForearm.rotation.x=-arm*0.2; if(this.bones.rightForearm)this.bones.rightForearm.rotation.x=arm*0.2; } else if(this.currentAnimation==='walk'||this.currentAnimation==='run'){ const sp=this.currentAnimation==='run'?1.5:1; const str=this.currentAnimation==='run'?1.2:0.8; const lp=t*8*sp; const llr=Math.sin(lp)*str, rlr=Math.sin(lp+Math.PI)*str; if(this.bones.leftThigh)this.bones.leftThigh.rotation.x=llr; if(this.bones.rightThigh)this.bones.rightThigh.rotation.x=rlr; if(this.bones.leftShin)this.bones.leftShin.rotation.x=Math.max(0,-llr*0.8)+Math.sin(lp*2)*0.1; if(this.bones.rightShin)this.bones.rightShin.rotation.x=Math.max(0,-rlr*0.8)+Math.sin(lp*2+Math.PI)*0.1; if(this.bones.leftFoot)this.bones.leftFoot.rotation.x=-Math.max(0,llr*0.5); if(this.bones.rightFoot)this.bones.rightFoot.rotation.x=-Math.max(0,rlr*0.5); if(this.bones.leftToes)this.bones.leftToes.rotation.x=Math.sin(lp)*0.3; if(this.bones.rightToes)this.bones.rightToes.rotation.x=Math.sin(lp+Math.PI)*0.3; const ap=lp+Math.PI; const astr=str*0.7; if(this.bones.leftArm)this.bones.leftArm.rotation.x=Math.sin(ap)*astr; if(this.bones.rightArm)this.bones.rightArm.rotation.x=Math.sin(ap+Math.PI)*astr; if(this.bones.leftForearm)this.bones.leftForearm.rotation.x=Math.sin(ap)*astr*0.3; if(this.bones.rightForearm)this.bones.rightForearm.rotation.x=Math.sin(ap+Math.PI)*astr*0.3; this.bones.hips.rotation.z=Math.sin(lp*2)*0.04*moveSpeed; this.bones.hips.rotation.x=Math.cos(lp)*0.05*moveSpeed; this.bones.hips.position.y=Math.abs(Math.sin(lp))*0.02*moveSpeed; this.bones.spine.rotation.z=-Math.sin(lp*2)*0.03*moveSpeed; this.bones.spine1.rotation.z=-Math.sin(lp*2)*0.02*moveSpeed; } else if(this.currentAnimation==='crouch'){ this.bones.hips.position.y=-0.4; this.bones.hips.rotation.x=0.3; if(this.bones.leftThigh)this.bones.leftThigh.rotation.x=0.8; if(this.bones.rightThigh)this.bones.rightThigh.rotation.x=0.8; if(this.bones.leftShin)this.bones.leftShin.rotation.x=-0.6; if(this.bones.rightShin)this.bones.rightShin.rotation.x=-0.6; if(this.bones.leftFoot)this.bones.leftFoot.rotation.x=0.2; if(this.bones.rightFoot)this.bones.rightFoot.rotation.x=0.2; if(this.bones.leftArm)this.bones.leftArm.rotation.x=-0.5; if(this.bones.rightArm)this.bones.rightArm.rotation.x=-0.5; if(this.bones.leftForearm)this.bones.leftForearm.rotation.x=0.3; if(this.bones.rightForearm)this.bones.rightForearm.rotation.x=0.3; if(input.moveX!==0||input.moveZ!==0){ const wp=t*6, ws=0.4; if(this.bones.leftThigh)this.bones.leftThigh.rotation.x=0.8+Math.sin(wp)*ws; if(this.bones.rightThigh)this.bones.rightThigh.rotation.x=0.8+Math.sin(wp+Math.PI)*ws; } } if(input.lookYaw!==undefined&&input.lookPitch!==undefined){ const hy=THREE.MathUtils.clamp(input.lookYaw*0.3,-0.8,0.8); const hp=THREE.MathUtils.clamp(-input.lookPitch*0.4,-0.6,0.6); if(this.bones.neck){this.bones.neck.rotation.y=hy; this.bones.neck.rotation.x=hp;} } }
-  getEyePosition(){ const ep=new THREE.Vector3(0,this.proportions.headSize*0.6,this.proportions.headSize*0.45); this.bones.head.getWorldPosition(ep); return ep; }
 }
 
+// ============ INIT ============
 function initMenu() {
   setupUI();
   showScreen('mainMenu');
@@ -174,79 +158,134 @@ async function startNewGame() {
   GameState.camera.yaw = 0; GameState.camera.pitch = 0; GameState.camera.distance = 5;
   showScreen('game'); hideAllMenus();
   
-  // Show loading screen and initialize async
-  await initGameAsync();
+  // Show loading screen and initialize with detailed steps
+  await initGameWithDetailedLoading();
 }
 
-async function initGameAsync() {
-  // Show loading screen
+async function initGameWithDetailedLoading() {
   const loading = document.getElementById('loading');
-  if (loading) { loading.classList.remove('hidden'); loading.style.display = 'flex'; }
-  
-  // Reset loading UI
   const progress = document.getElementById('loadProgress');
   const percentText = document.getElementById('loadPercent');
   const stageText = document.getElementById('loadStage');
+  const detailText = document.getElementById('loadDetail');
   const spinner = document.getElementById('loadSpinner');
   
+  if (loading) { loading.classList.remove('hidden'); loading.style.display = 'flex'; }
   if (progress) progress.style.width = '0%';
   if (percentText) percentText.textContent = '0%';
-  if (stageText) stageText.textContent = 'Initialisiere...';
+  if (stageText) stageText.textContent = 'Starte...';
+  if (detailText) detailText.textContent = 'Warte auf Three.js...';
   if (spinner) spinner.style.display = 'block';
   
-  // Allow UI to update
+  // Allow UI to paint
   await new Promise(r => setTimeout(r, 50));
   
   try {
-    // Stage 1: Three.js
-    updateLoadingStage('Three.js initialisieren...', 10);
+    // Step 1: Three.js Scene
+    updateLoading('Three.js Scene erstellen', 'import * as THREE from three', 5);
     await new Promise(r => setTimeout(r, 10));
     setupThreeJS();
     
-    // Stage 2: Character
-    updateLoadingStage('Charakter erstellen...', 30);
+    // Step 2: Renderer
+    updateLoading('Renderer konfigurieren', 'WebGLRenderer + ShadowMap', 12);
+    await new Promise(r => setTimeout(r, 10));
+    
+    // Step 3: Camera
+    updateLoading('Kamera einrichten', 'PerspectiveCamera + FOV', 18);
+    await new Promise(r => setTimeout(r, 10));
+    
+    // Step 4: Lights
+    updateLoading('Beleuchtung aufbauen', 'Ambient + Directional + Hemisphere', 25);
+    await new Promise(r => setTimeout(r, 10));
+    
+    // Step 5: Ground
+    updateLoading('Boden generieren', 'PlaneGeometry 500x500', 30);
+    await new Promise(r => setTimeout(r, 10));
+    createGround();
+    
+    // Step 6: Character
+    updateLoading('Charakter laden', 'SimpleCharacter (Body, Head, Torso, Arms, Legs)', 40);
     await new Promise(r => setTimeout(r, 10));
     createCharacter();
     
-    // Stage 3: Environment
-    updateLoadingStage('Supermarkt bauen...', 60);
+    // Step 7: Supermarket Building
+    updateLoading('Supermarkt Gebäude', 'BoxGeometry + MeshStandardMaterial', 50);
     await new Promise(r => setTimeout(r, 10));
-    createEnvironment();
+    createSupermarketBuilding();
     
-    // Stage 4: Final
-    updateLoadingStage('Fast fertig...', 90);
+    // Step 8: Parking
+    updateLoading('Parkplatz', 'PlaneGeometry + Linien', 55);
     await new Promise(r => setTimeout(r, 10));
+    createParkingLot();
     
+    // Step 9: Interior (shelves, checkout, etc.)
+    updateLoading('Innenraum: Regale', 'initializeStoreShelves() - 9 Regalreihen', 65);
+    await new Promise(r => setTimeout(r, 10));
+    initializeStoreShelves();
+    
+    updateLoading('Innenraum: Kassen', 'createCheckoutCounters() - 3 Kassen', 72);
+    await new Promise(r => setTimeout(r, 10));
+    createCheckoutCounters();
+    
+    updateLoading('Innenraum: Eingang & Lager', 'createEntranceArea() + createBackroom()', 78);
+    await new Promise(r => setTimeout(r, 10));
+    createEntranceArea();
+    createBackroom();
+    
+    // Step 10: Props
+    updateLoading('Dekoration', 'Bäume, Laternen, Einkaufswagen', 85);
+    await new Promise(r => setTimeout(r, 10));
+    createProps();
+    
+    // Step 11: Floor interior
+    updateLoading('Innenboden', 'PlaneGeometry 55x35', 90);
+    await new Promise(r => setTimeout(r, 10));
+    createInteriorFloor();
+    
+    // Step 12: Event Listeners
+    updateLoading('Event Listener', 'Tasten, Maus, PointerLock, Touch', 95);
+    await new Promise(r => setTimeout(r, 10));
     setupEventListeners();
+    
+    // Step 13: Final
+    updateLoading('Kamera positionieren', 'updateCameraPosition()', 98);
+    await new Promise(r => setTimeout(r, 10));
     updateCameraPosition();
     
-    // Done
-    updateLoadingStage('Fertig!', 100);
+    updateLoading('Fertig!', 'Spiel startet...', 100);
     if (progress) progress.style.width = '100%';
     if (percentText) percentText.textContent = '100%';
     if (stageText) stageText.textContent = 'Fertig!';
+    if (detailText) detailText.textContent = 'Alles geladen!';
     
     await new Promise(r => setTimeout(r, 300));
     
-    // Hide loading
     if (loading) { loading.classList.add('hidden'); loading.style.display = 'none'; }
+    if (spinner) spinner.style.display = 'none';
     
     animate();
     
   } catch (e) {
-    console.error('Loading failed:', e);
+    console.error('LOADING ERROR:', e);
     if (loading) { loading.classList.add('hidden'); loading.style.display = 'none'; }
-    showNotification('Fehler beim Laden: ' + e.message, 'error');
+    showNotification('FEHLER: ' + e.message, 'error');
+    // Show error in loading screen too
+    if (stageText) stageText.textContent = 'FEHLER!';
+    if (detailText) detailText.textContent = e.message + ' (Zeile: ' + e.lineNumber + ')';
+    if (spinner) spinner.style.display = 'none';
   }
 }
 
-function updateLoadingStage(text, percent) {
+function updateLoading(stage, detail, percent) {
   const progress = document.getElementById('loadProgress');
   const percentText = document.getElementById('loadPercent');
   const stageText = document.getElementById('loadStage');
-  if (stageText) stageText.textContent = text;
+  const detailText = document.getElementById('loadDetail');
+  if (stageText) stageText.textContent = stage;
+  if (detailText) detailText.textContent = detail;
   if (percentText) percentText.textContent = percent + '%';
   if (progress) progress.style.width = percent + '%';
+  console.log('[LOADING]', percent + '%', stage, '-', detail);
 }
 
 function setupThreeJS() {
@@ -266,6 +305,147 @@ function setupThreeJS() {
   renderer.physicallyCorrectLights = true;
   container.appendChild(renderer.domElement);
   
+  clock = new THREE.Clock(); 
+  raycaster = new THREE.Raycaster();
+  window.addEventListener('resize', onResize);
+}
+
+function createGround() {
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(500, 500), 
+    new THREE.MeshStandardMaterial({ color: 0x8FBC8F, roughness: 0.9 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+}
+
+function createInteriorFloor() {
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(55, 35), 
+    new THREE.MeshStandardMaterial({ color: 0xE8E8E8, roughness: 0.3, metalness: 0.1 })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(0, 0.02, 30);
+  floor.receiveShadow = true;
+  scene.add(floor);
+}
+
+function createCharacter() { 
+  character = new SimpleCharacter(GameState.character); 
+  scene.add(character.group); 
+  character.group.position.set(0, character.options.height * 0.5, -20);
+}
+
+function updateCameraPosition() { 
+  if(!character) return; 
+  if (GameState.isSpectator) return;
+  const ep = character.getEyePosition(); 
+  camera.position.copy(ep); 
+  camera.rotation.order = 'YXZ'; 
+  camera.rotation.y = GameState.camera.yaw; 
+  camera.rotation.x = GameState.camera.pitch; 
+}
+
+// ============ ENVIRONMENT ============
+function createSupermarketBuilding(){
+  const bMat = new THREE.MeshStandardMaterial({color:0xE8E8E8,roughness:0.8,metalness:0.1});
+  const rMat = new THREE.MeshStandardMaterial({color:0x8B0000,roughness:0.7,metalness:0.2});
+  const gMat = new THREE.MeshStandardMaterial({color:0x88CCFF,roughness:0.1,metalness:0.9,transparent:true,opacity:0.3,side:THREE.DoubleSide});
+  const building = new THREE.Mesh(new THREE.BoxGeometry(60,12,40), bMat); building.position.set(0,6,30); building.castShadow=true; building.receiveShadow=true; scene.add(building);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(64,1,44), rMat); roof.position.set(0,12.5,30); roof.castShadow=true; scene.add(roof);
+  const entrance = new THREE.Mesh(new THREE.BoxGeometry(12,8,0.5), gMat); entrance.position.set(0,4,10); scene.add(entrance);
+  for(let x=-22;x<=22;x+=11){ const w=new THREE.Mesh(new THREE.BoxGeometry(8,4,0.3),gMat); w.position.set(x,6,50); scene.add(w); const w2=w.clone(); w2.position.set(x,6,10); scene.add(w2); }
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(20,3,0.3), new THREE.MeshStandardMaterial({color:0xFF6B35,emissive:0xFF6B35,emissiveIntensity:0.5,roughness:0.3})); sign.position.set(0,16,30.2); scene.add(sign);
+  const dMat = new THREE.MeshStandardMaterial({color:0x88CCFF,roughness:0.1,metalness:0.9,transparent:true,opacity:0.4}); const dGeo = new THREE.BoxGeometry(3,7,0.1);
+  const ld = new THREE.Mesh(dGeo,dMat); ld.position.set(-3,3.5,10.25); scene.add(ld); const rd = new THREE.Mesh(dGeo,dMat); rd.position.set(3,3.5,10.25); scene.add(rd);
+}
+
+function createParkingLot(){
+  const aMat = new THREE.MeshStandardMaterial({color:0x3A3A3A,roughness:0.95,metalness:0.05});
+  const lot = new THREE.Mesh(new THREE.PlaneGeometry(80,50), aMat); lot.rotation.x=-Math.PI/2; lot.position.set(0,0.02,-15); lot.receiveShadow=true; scene.add(lot);
+  const lMat = new THREE.MeshBasicMaterial({color:0xFFFFFF}); const lGeo = new THREE.PlaneGeometry(0.15,5);
+  for(let x=-35;x<=35;x+=5){ const l=new THREE.Mesh(lGeo,lMat); l.rotation.x=-Math.PI/2; l.position.set(x,0.03,-15); scene.add(l); }
+  for(let i=0;i<5;i++) createShoppingCart(-25+i*10,0,-12);
+}
+
+function createShoppingCart(x,y,z){
+  const cMat = new THREE.MeshStandardMaterial({color:0xCCCCCC,metalness:0.7,roughness:0.3});
+  const cart = new THREE.Group(); const basket = new THREE.Mesh(new THREE.BoxGeometry(0.7,0.5,0.5), cMat); basket.position.y=0.4; basket.castShadow=true; cart.add(basket);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.18,0.015,8,16,Math.PI), cMat); handle.position.y=0.95; handle.rotation.x=Math.PI/2; cart.add(handle);
+  const wMat = new THREE.MeshStandardMaterial({color:0x111111}); const wGeo = new THREE.CylinderGeometry(0.07,0.07,0.05,8);
+  [-0.25,0.25].forEach(wx=>[-0.2,0.2].forEach(wz=>{ const w=new THREE.Mesh(wGeo,wMat); w.position.set(wx,0.07,wz); w.rotation.x=Math.PI/2; w.castShadow=true; cart.add(w); }));
+  cart.position.set(x,y,z); scene.add(cart);
+}
+
+function initializeStoreShelves(){
+  const layout = [ {x:-22,z:15,rot:Math.PI/2,len:25,cat:'produce'}, {x:-15,z:40,rot:0,len:15,cat:'dairy'}, {x:0,z:40,rot:0,len:15,cat:'bakery'}, {x:15,z:40,rot:0,len:15,cat:'meat'}, {x:22,z:10,rot:-Math.PI/2,len:20,cat:'drinks'}, {x:-10,z:25,rot:0,len:12,cat:'pantry'}, {x:2,z:25,rot:0,len:12,cat:'snacks'}, {x:14,z:25,rot:0,len:12,cat:'household'}, {x:-5,z:12,rot:0,len:20,cat:'frozen'} ];
+  const sMat = new THREE.MeshStandardMaterial({color:0x8B7355,roughness:0.7,metalness:0.1}); const bMat = new THREE.MeshStandardMaterial({color:0xD4C4A8,roughness:0.8});
+  const catNames = {produce:'🥦 Obst & Gemüse',dairy:'🥛 Molkerei',bakery:'🍞 Bäckerei',meat:'🥩 Fleisch & Wurst',drinks:'🥤 Getränke',pantry:'🍚 Trockenwaren',snacks:'🍫 Snacks',household:'🧽 Haushalt',frozen:'🧊 Tiefkühl'};
+  layout.forEach((L,li)=>{ const prods = ProductCatalog.filter(p=>p.category===L.cat); if(!prods.length) return; const sc=Math.ceil(L.len/3); const sp=L.len/sc;
+    for(let s=0;s<sc;s++){ const sx=L.x+(s-(sc-1)/2)*sp, sz=L.z; const sg=new THREE.Group(); sg.position.set(sx,0,sz); sg.rotation.y=L.rot;
+      const pGeo=new THREE.CylinderGeometry(0.08,0.08,2.2,8); [-1.2,1.2].forEach(px=>[-0.4,0.4].forEach(pz=>{ const p=new THREE.Mesh(pGeo,sMat); p.position.set(px,1.1,pz); p.castShadow=true; sg.add(p); }));
+      for(let lvl=0;lvl<4;lvl++){ const y=0.4+lvl*0.5; const b=new THREE.Mesh(new THREE.BoxGeometry(2.6,0.04,0.8), bMat); b.position.set(0,y,0); b.receiveShadow=true; b.castShadow=true; sg.add(b);
+        const pp=5; prods.slice(lvl*pp,(lvl+1)*pp).forEach((prod,pi)=>{ if(!prod) return; const px=-1.1+(pi+1)*(2.2/(pp+1)); const pm=createProductMesh(prod); pm.position.set(px,y+0.15,0); pm.userData={...prod,shelfId:`${li}-${s}-${lvl}-${pi}`,interactable:true,type:'product',onShelf:true}; sg.add(pm); GameState.supermarket.shelves.push({id:`${li}-${s}-${lvl}-${pi}`,productId:prod.id,quantity:10+Math.floor(Math.random()*10),maxQuantity:20,position:new THREE.Vector3(sx+px,y+0.15,sz),rotation:L.rot,restockPrice:prod.buyPrice,productMesh:pm}); });
+      } const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.5,0.4), new THREE.MeshStandardMaterial({color:0x2C3E50,roughness:0.5,emissive:0x2C3E50,emissiveIntensity:0.2})); sign.position.set(0,2.3,0.45); sign.rotation.x=-Math.PI/12; sg.add(sign);
+      const canvas=document.createElement('canvas'); canvas.width=256; canvas.height=64; const ctx=canvas.getContext('2d'); ctx.fillStyle='#ECF0F1'; ctx.font='bold 32px Arial'; ctx.textAlign='center'; ctx.fillText(catNames[L.cat]||L.cat,128,40); const tex=new THREE.CanvasTexture(canvas); const lMat=new THREE.SpriteMaterial({map:tex,transparent:true}); const lbl=new THREE.Sprite(lMat); lbl.position.set(0,2.3,0.5); lbl.scale.set(2.5,0.4,1); sg.add(lbl);
+      scene.add(sg);
+    }});
+}
+
+function createProductMesh(prod){
+  const g=new THREE.Group(); let mesh; const scale=0.12; const col=getProductColor(prod.id);
+  switch(prod.category){ case'produce': mesh=new THREE.Mesh(new THREE.SphereGeometry(scale,12,12), new THREE.MeshStandardMaterial({color:col,roughness:0.6})); mesh.scale.set(1,0.8,1); break; case'dairy': mesh=new THREE.Mesh(new THREE.BoxGeometry(scale*1.2,scale*1.8,scale), new THREE.MeshStandardMaterial({color:col,roughness:0.5})); break; case'bakery': mesh=new THREE.Mesh(new THREE.BoxGeometry(scale*1.5,scale*0.8,scale*1.2), new THREE.MeshStandardMaterial({color:0xD4A574,roughness:0.7})); break; case'meat': mesh=new THREE.Mesh(new THREE.BoxGeometry(scale*1.3,scale*0.5,scale*1.5), new THREE.MeshStandardMaterial({color:0xC0392B,roughness:0.8})); break; case'drinks': mesh=new THREE.Mesh(new THREE.CylinderGeometry(scale*0.5,scale*0.5,scale*2.2,12), new THREE.MeshStandardMaterial({color:col,roughness:0.3,metalness:0.2})); break; case'frozen': mesh=new THREE.Mesh(new THREE.BoxGeometry(scale*1.4,scale*1.2,scale*0.8), new THREE.MeshStandardMaterial({color:0x87CEEB,roughness:0.4,metalness:0.1})); break; default: mesh=new THREE.Mesh(new THREE.BoxGeometry(scale,scale*1.5,scale), new THREE.MeshStandardMaterial({color:col,roughness:0.6})); }
+  mesh.castShadow=true; mesh.receiveShadow=true; g.add(mesh);
+  const canvas=document.createElement('canvas'); canvas.width=128; canvas.height=64; const ctx=canvas.getContext('2d'); ctx.fillStyle='rgba(0,0,0,0.7)'; ctx.fillRect(0,0,128,64); ctx.fillStyle='#FFF'; ctx.font='11px Arial'; ctx.textAlign='center'; const n=prod.name.length>12?prod.name.substring(0,10)+'..':prod.name; ctx.fillText(n,64,22); ctx.fillText(`${(prod.sellPrice/100).toFixed(2)}€`,64,42); const tex=new THREE.CanvasTexture(canvas); const lMat=new THREE.SpriteMaterial({map:tex,transparent:true}); const lbl=new THREE.Sprite(lMat); lbl.position.set(0,scale*1.5,0); lbl.scale.set(0.4,0.2,1); g.add(lbl); return g;
+}
+
+function getProductColor(id){ const c={apple:0xE74C3C,banana:0xF1C40F,orange:0xE67E22,tomato:0xC0392B,lettuce:0x27AE60,carrot:0xE67E22,onion:0xF5E6C8,potato:0xD4A574,milk:0xFFFFFF,cheese:0xF39C12,butter:0xFDEBD0,yogurt:0xFFFFFF,eggs:0xFFF8DC,bread:0xD4A574,bun:0xE8C58E,chicken:0xF5E6C8,beef:0x8B0000,salami:0xC0392B,water:0x87CEEB,cola:0x2C3E50,juice:0xF39C12,pasta:0xF5DEB3,rice:0xFFFFFF,chips:0xE67E22,chocolate:0x4A2C2A,soap:0x87CEEB,pizza:0xE67E22,fries:0xF5DEB3}; return c[id]||0xBDC3C7; }
+
+function createCheckoutCounters(){
+  const cMat=new THREE.MeshStandardMaterial({color:0x2C3E50,roughness:0.6,metalness:0.1}); const sMat=new THREE.MeshStandardMaterial({color:0x000000,emissive:0x00FF88,emissiveIntensity:0.5,roughness:0.1}); const bMat=new THREE.MeshStandardMaterial({color:0x1A1A2E,roughness:0.9});
+  for(let i=0;i<3;i++){ const x=-6+i*6, z=18; const ctr=new THREE.Group(); ctr.position.set(x,0,z);
+    const body=new THREE.Mesh(new THREE.BoxGeometry(3.5,1.1,1.5), cMat); body.position.y=0.55; body.castShadow=true; body.receiveShadow=true; ctr.add(body);
+    const belt=new THREE.Mesh(new THREE.BoxGeometry(3.5,0.05,2.5), bMat); belt.position.set(0,1.1,0.8); ctr.add(belt);
+    const scanner=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.15,0.3), new THREE.MeshStandardMaterial({color:0x1A1A1A})); scanner.position.set(-1.2,1.2,0.5); ctr.add(scanner);
+    const glass=new THREE.Mesh(new THREE.BoxGeometry(0.25,0.02,0.25), new THREE.MeshStandardMaterial({color:0x00FF88,emissive:0x00FF88,emissiveIntensity:1,transparent:true,opacity:0.5})); glass.position.set(-1.2,1.25,0.5); ctr.add(glass);
+    const screen=new THREE.Mesh(new THREE.PlaneGeometry(0.6,0.4), sMat); screen.position.set(1.2,1.5,0.76); screen.rotation.y=Math.PI; ctr.add(screen);
+    const canvas=document.createElement('canvas'); canvas.width=128; canvas.height=64; const ctx=canvas.getContext('2d'); ctx.fillStyle='#ECF0F1'; ctx.font='bold 40px Arial'; ctx.textAlign='center'; ctx.fillText(`Kasse ${i+1}`,64,40); const tex=new THREE.CanvasTexture(canvas); const lMat=new THREE.SpriteMaterial({map:tex,transparent:true}); const lbl=new THREE.Sprite(lMat); lbl.position.set(0,1.6,-0.8); lbl.scale.set(1.5,0.75,1); ctr.add(lbl);
+    for(let q=1;q<=4;q++){ const m=new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.15,0.05,8), new THREE.MeshStandardMaterial({color:0xE74C3C,emissive:0xE74C3C,emissiveIntensity:0.3})); m.position.set(x-1.5+q*0.8,0.03,z-3); scene.add(m); }
+    ctr.userData={type:'checkout',registerId:i,interactable:true}; scene.add(ctr);
+  }
+}
+
+function createEntranceArea(){
+  const rMat=new THREE.MeshStandardMaterial({color:0x7F8C8D,metalness:0.7,roughness:0.3}); const rack=new THREE.Group(); rack.position.set(-10,0,8);
+  const base=new THREE.Mesh(new THREE.BoxGeometry(8,0.3,2), rMat); base.position.y=0.15; rack.add(base);
+  const pGeo=new THREE.CylinderGeometry(0.05,0.05,1.5,8); [-3.5,3.5].forEach(px=>[-0.8,0.8].forEach(pz=>{ const p=new THREE.Mesh(pGeo,rMat); p.position.set(px,0.9,pz); rack.add(p); }));
+  const signC=document.createElement('canvas'); signC.width=300; signC.height=60; const sctx=signC.getContext('2d'); sctx.fillStyle='#2C3E50'; sctx.fillRect(0,0,300,60); sctx.fillStyle='#ECF0F1'; sctx.font='bold 32px Arial'; sctx.textAlign='center'; sctx.fillText('🛒 Einkaufswagen',150,40); const st=new THREE.CanvasTexture(signC); const sMat=new THREE.MeshStandardMaterial({map:st,transparent:true}); const sign=new THREE.Mesh(new THREE.PlaneGeometry(3,0.5), sMat); sign.position.set(0,1.8,1.1); rack.add(sign); scene.add(rack);
+  for(let i=0;i<4;i++) createShoppingCart(-12+i*2.5,0,6);
+  const mat=new THREE.Mesh(new THREE.PlaneGeometry(4,1.5), new THREE.MeshStandardMaterial({color:0xE74C3C,roughness:0.9})); mat.rotation.x=-Math.PI/2; mat.position.set(0,0.02,8); scene.add(mat);
+}
+
+function createBackroom(){
+  const door=new THREE.Mesh(new THREE.BoxGeometry(1.5,2.5,0.1), new THREE.MeshStandardMaterial({color:0x8B4513,roughness:0.7})); door.position.set(20,1.25,45); door.userData={type:'backroom',interactable:true}; scene.add(door);
+  const signC=document.createElement('canvas'); signC.width=200; signC.height=60; const sctx=signC.getContext('2d'); sctx.fillStyle='#2C3E50'; sctx.fillRect(0,0,200,60); sctx.fillStyle='#ECF0F1'; sctx.font='bold 28px Arial'; sctx.textAlign='center'; sctx.fillText('🚪 Lager',100,40); const st=new THREE.CanvasTexture(signC); const sMat=new THREE.MeshStandardMaterial({map:st,transparent:true}); const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.2,0.3), sMat); sign.position.set(20,1.5,45.1); scene.add(sign);
+  const delivery=new THREE.Mesh(new THREE.PlaneGeometry(8,6), new THREE.MeshStandardMaterial({color:0x95A5A6,roughness:0.9})); delivery.rotation.x=-Math.PI/2; delivery.position.set(20,0.02,52); scene.add(delivery); createDeliveryTruck(20,0,56);
+}
+
+function createDeliveryTruck(x,y,z){
+  const tMat=new THREE.MeshStandardMaterial({color:0xFFFFFF,roughness:0.5,metalness:0.3}); const tdMat=new THREE.MeshStandardMaterial({color:0x34495E,roughness:0.5});
+  const truck=new THREE.Group(); const cab=new THREE.Mesh(new THREE.BoxGeometry(2.5,2.5,2),tMat); cab.position.set(0,1.25,1.5); cab.castShadow=true; truck.add(cab);
+  const ws=new THREE.Mesh(new THREE.PlaneGeometry(2,1.5), new THREE.MeshStandardMaterial({color:0x87CEEB,transparent:true,opacity:0.3,side:THREE.DoubleSide})); ws.position.set(0,1.5,2.51); truck.add(ws);
+  const trailer=new THREE.Mesh(new THREE.BoxGeometry(2.5,2.5,6),tMat); trailer.position.set(0,1.25,-2); trailer.castShadow=true; truck.add(trailer);
+  const wGeo=new THREE.CylinderGeometry(0.4,0.4,0.3,12); const wMat=new THREE.MeshStandardMaterial({color:0x1A1A1A}); [-1.2,1.2].forEach(px=>[1.5,-0.5,-3.5].forEach(pz=>{ const w=new THREE.Mesh(wGeo,wMat); w.position.set(px,0.4,pz); w.rotation.x=Math.PI/2; w.castShadow=true; truck.add(w); }));
+  truck.position.set(x,y,z); scene.add(truck);
+}
+
+function createProps(){ for(let i=0;i<20;i++){ const a=(i/20)*Math.PI*2, r=50+Math.random()*20; createTree(Math.cos(a)*r,0,Math.sin(a)*r); } for(let x=-40;x<=40;x+=20){ createStreetLamp(x,0,-20); createStreetLamp(x,0,50); } }
+function createTree(x,y,z){ const tMat=new THREE.MeshStandardMaterial({color:0x4A3728,roughness:0.9}); const lMat=new THREE.MeshStandardMaterial({color:0x2E7D32,roughness:0.8}); const tree=new THREE.Group(); const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.5,3,8),tMat); trunk.position.y=1.5; trunk.castShadow=true; tree.add(trunk); for(let i=0;i<3;i++){ const l=new THREE.Mesh(new THREE.SphereGeometry(2.5-i*0.5,8,6),lMat); l.position.y=3+i*1.5; l.castShadow=true; tree.add(l); } tree.position.set(x,y,z); scene.add(tree); }
+function createStreetLamp(x,y,z){ const lMat=new THREE.MeshStandardMaterial({color:0x333333,roughness:0.5,metalness:0.5}); const gMat=new THREE.MeshStandardMaterial({color:0xFFF8E7,emissive:0xFFF8E7,emissiveIntensity:2,roughness:0.1}); const lamp=new THREE.Group(); const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.15,6,8),lMat); pole.position.y=3; pole.castShadow=true; lamp.add(pole); const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,1.5,8),lMat); arm.position.set(0.75,5.5,0); arm.rotation.z=-Math.PI/2; lamp.add(arm); const fix=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.3,0.3),lMat); fix.position.set(1.5,5.5,0); lamp.add(fix); const glass=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.2,0.2),gMat); glass.position.set(1.5,5.4,0); lamp.add(glass); const pl=new THREE.PointLight(0xFFF8E7,30,20); pl.position.set(1.5,5.4,0); pl.castShadow=true; lamp.add(pl); lamp.position.set(x,y,z); scene.add(lamp); }
+
+// ============ LIGHTS (moved here for clarity) ============
+function setupLights() {
   scene.add(new THREE.AmbientLight(0xFFFFFF, 0.6));
   const sun = new THREE.DirectionalLight(0xFFF8E7, 2.0); 
   sun.position.set(50, 100, 50); 
@@ -283,124 +463,16 @@ function setupThreeJS() {
   
   const hemi = new THREE.HemisphereLight(0x87CEEB, 0x8FBC8F, 0.5);
   scene.add(hemi);
-  
-  clock = new THREE.Clock(); 
-  raycaster = new THREE.Raycaster();
-  window.addEventListener('resize', onResize);
-}
-function onResize(){ camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); }
-
-function createCharacter() { 
-  character = new RealisticCharacter(GameState.character); 
-  scene.add(character.group); 
-  character.group.position.set(0, character.options.height * 0.5, -20);
-}
-function updateCameraPosition(){ 
-  if(!character) return; 
-  if (GameState.isSpectator) return;
-  const ep = character.getEyePosition(); 
-  camera.position.copy(ep); 
-  camera.rotation.order = 'YXZ'; 
-  camera.rotation.y = GameState.camera.yaw; 
-  camera.rotation.x = GameState.camera.pitch; 
 }
 
-// ============ ENVIRONMENT ============
-function createEnvironment(){
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(500,500), new THREE.MeshStandardMaterial({color:0x8FBC8F,roughness:0.9})); ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
-  createSupermarketBuilding(); createParkingLot(); createSupermarketInterior(); createProps();
-}
-function createSupermarketBuilding(){
-  const bMat = new THREE.MeshStandardMaterial({color:0xE8E8E8,roughness:0.8,metalness:0.1});
-  const rMat = new THREE.MeshStandardMaterial({color:0x8B0000,roughness:0.7,metalness:0.2});
-  const gMat = new THREE.MeshStandardMaterial({color:0x88CCFF,roughness:0.1,metalness:0.9,transparent:true,opacity:0.3,side:THREE.DoubleSide});
-  const building = new THREE.Mesh(new THREE.BoxGeometry(60,12,40), bMat); building.position.set(0,6,30); building.castShadow=true; building.receiveShadow=true; scene.add(building);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(64,1,44), rMat); roof.position.set(0,12.5,30); roof.castShadow=true; scene.add(roof);
-  const entrance = new THREE.Mesh(new THREE.BoxGeometry(12,8,0.5), gMat); entrance.position.set(0,4,10); scene.add(entrance);
-  for(let x=-22;x<=22;x+=11){ const w=new THREE.Mesh(new THREE.BoxGeometry(8,4,0.3),gMat); w.position.set(x,6,50); scene.add(w); const w2=w.clone(); w2.position.set(x,6,10); scene.add(w2); }
-  const sign = new THREE.Mesh(new THREE.BoxGeometry(20,3,0.3), new THREE.MeshStandardMaterial({color:0xFF6B35,emissive:0xFF6B35,emissiveIntensity:0.5,roughness:0.3})); sign.position.set(0,16,30.2); scene.add(sign);
-  const dMat = new THREE.MeshStandardMaterial({color:0x88CCFF,roughness:0.1,metalness:0.9,transparent:true,opacity:0.4}); const dGeo = new THREE.BoxGeometry(3,7,0.1);
-  const ld = new THREE.Mesh(dGeo,dMat); ld.position.set(-3,3.5,10.25); scene.add(ld); const rd = new THREE.Mesh(dGeo,dMat); rd.position.set(3,3.5,10.25); scene.add(rd);
-}
-function createParkingLot(){
-  const aMat = new THREE.MeshStandardMaterial({color:0x3A3A3A,roughness:0.95,metalness:0.05});
-  const lot = new THREE.Mesh(new THREE.PlaneGeometry(80,50), aMat); lot.rotation.x=-Math.PI/2; lot.position.set(0,0.02,-15); lot.receiveShadow=true; scene.add(lot);
-  const lMat = new THREE.MeshBasicMaterial({color:0xFFFFFF}); const lGeo = new THREE.PlaneGeometry(0.15,5);
-  for(let x=-35;x<=35;x+=5){ const l=new THREE.Mesh(lGeo,lMat); l.rotation.x=-Math.PI/2; l.position.set(x,0.03,-15); scene.add(l); }
-  for(let i=0;i<5;i++) createShoppingCart(-25+i*10,0,-12);
-}
-function createShoppingCart(x,y,z){
-  const cMat = new THREE.MeshStandardMaterial({color:0xCCCCCC,metalness:0.7,roughness:0.3});
-  const cart = new THREE.Group(); const basket = new THREE.Mesh(new THREE.BoxGeometry(0.7,0.5,0.5), cMat); basket.position.y=0.4; basket.castShadow=true; cart.add(basket);
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.18,0.015,8,16,Math.PI), cMat); handle.position.y=0.95; handle.rotation.x=Math.PI/2; cart.add(handle);
-  const wMat = new THREE.MeshStandardMaterial({color:0x111111}); const wGeo = new THREE.CylinderGeometry(0.07,0.07,0.05,8);
-  [-0.25,0.25].forEach(wx=>[-0.2,0.2].forEach(wz=>{ const w=new THREE.Mesh(wGeo,wMat); w.position.set(wx,0.07,wz); w.rotation.x=Math.PI/2; w.castShadow=true; cart.add(w); }));
-  cart.position.set(x,y,z); scene.add(cart);
-}
-function createSupermarketInterior(){
-  initializeStoreShelves(); createCheckoutCounters(); createEntranceArea(); createBackroom();
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(55,35), new THREE.MeshStandardMaterial({color:0xE8E8E8,roughness:0.3,metalness:0.1})); floor.rotation.x=-Math.PI/2; floor.position.set(0,0.02,30); floor.receiveShadow=true; scene.add(floor);
-}
-function initializeStoreShelves(){
-  const layout = [ {x:-22,z:15,rot:Math.PI/2,len:25,cat:'produce'}, {x:-15,z:40,rot:0,len:15,cat:'dairy'}, {x:0,z:40,rot:0,len:15,cat:'bakery'}, {x:15,z:40,rot:0,len:15,cat:'meat'}, {x:22,z:10,rot:-Math.PI/2,len:20,cat:'drinks'}, {x:-10,z:25,rot:0,len:12,cat:'pantry'}, {x:2,z:25,rot:0,len:12,cat:'snacks'}, {x:14,z:25,rot:0,len:12,cat:'household'}, {x:-5,z:12,rot:0,len:20,cat:'frozen'} ];
-  const sMat = new THREE.MeshStandardMaterial({color:0x8B7355,roughness:0.7,metalness:0.1}); const bMat = new THREE.MeshStandardMaterial({color:0xD4C4A8,roughness:0.8});
-  const catNames = {produce:'🥦 Obst & Gemüse',dairy:'🥛 Molkerei',bakery:'🍞 Bäckerei',meat:'🥩 Fleisch & Wurst',drinks:'🥤 Getränke',pantry:'🍚 Trockenwaren',snacks:'🍫 Snacks',household:'🧽 Haushalt',frozen:'🧊 Tiefkühl'};
-  layout.forEach((L,li)=>{ const prods = ProductCatalog.filter(p=>p.category===L.cat); if(!prods.length) return; const sc=Math.ceil(L.len/3); const sp=L.len/sc;
-    for(let s=0;s<sc;s++){ const sx=L.x+(s-(sc-1)/2)*sp, sz=L.z; const sg=new THREE.Group(); sg.position.set(sx,0,sz); sg.rotation.y=L.rot;
-      const pGeo=new THREE.CylinderGeometry(0.08,0.08,2.2,8); [-1.2,1.2].forEach(px=>[-0.4,0.4].forEach(pz=>{ const p=new THREE.Mesh(pGeo,sMat); p.position.set(px,1.1,pz); p.castShadow=true; sg.add(p); }));
-      for(let lvl=0;lvl<4;lvl++){ const y=0.4+lvl*0.5; const b=new THREE.Mesh(new THREE.BoxGeometry(2.6,0.04,0.8), bMat); b.position.set(0,y,0); b.receiveShadow=true; b.castShadow=true; sg.add(b);
-        const pp=5; prods.slice(lvl*pp,(lvl+1)*pp).forEach((prod,pi)=>{ if(!prod) return; const px=-1.1+(pi+1)*(2.2/(pp+1)); const pm=createProductMesh(prod); pm.position.set(px,y+0.15,0); pm.userData={...prod,shelfId:`${li}-${s}-${lvl}-${pi}`,interactable:true,type:'product',onShelf:true}; sg.add(pm); GameState.supermarket.shelves.push({id:`${li}-${s}-${lvl}-${pi}`,productId:prod.id,quantity:10+Math.floor(Math.random()*10),maxQuantity:20,position:new THREE.Vector3(sx+px,y+0.15,sz),rotation:L.rot,restockPrice:prod.buyPrice,productMesh:pm}); });
-      } const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.5,0.4), new THREE.MeshStandardMaterial({color:0x2C3E50,roughness:0.5,emissive:0x2C3E50,emissiveIntensity:0.2})); sign.position.set(0,2.3,0.45); sign.rotation.x=-Math.PI/12; sg.add(sign);
-      const canvas=document.createElement('canvas'); canvas.width=256; canvas.height=64; const ctx=canvas.getContext('2d'); ctx.fillStyle='#ECF0F1'; ctx.font='bold 32px Arial'; ctx.textAlign='center'; ctx.fillText(catNames[L.cat]||L.cat,128,40); const tex=new THREE.CanvasTexture(canvas); const lMat=new THREE.SpriteMaterial({map:tex,transparent:true}); const lbl=new THREE.Sprite(lMat); lbl.position.set(0,2.3,0.5); lbl.scale.set(2.5,0.4,1); sg.add(lbl);
-      scene.add(sg);
-    }});
-}
-function createProductMesh(prod){
-  const g=new THREE.Group(); let mesh; const scale=0.12; const col=getProductColor(prod.id);
-  switch(prod.category){ case'produce': mesh=new THREE.Mesh(new THREE.SphereGeometry(scale,12,12), new THREE.MeshStandardMaterial({color:col,roughness:0.6})); mesh.scale.set(1,0.8,1); break; case'dairy': mesh=new THREE.Mesh(new THREE.BoxGeometry(scale*1.2,scale*1.8,scale), new THREE.MeshStandardMaterial({color:col,roughness:0.5})); break; case'bakery': mesh=new THREE.Mesh(new THREE.BoxGeometry(scale*1.5,scale*0.8,scale*1.2), new THREE.MeshStandardMaterial({color:0xD4A574,roughness:0.7})); break; case'meat': mesh=new THREE.Mesh(new THREE.BoxGeometry(scale*1.3,scale*0.5,scale*1.5), new THREE.MeshStandardMaterial({color:0xC0392B,roughness:0.8})); break; case'drinks': mesh=new THREE.Mesh(new THREE.CylinderGeometry(scale*0.5,scale*0.5,scale*2.2,12), new THREE.MeshStandardMaterial({color:col,roughness:0.3,metalness:0.2})); break; case'frozen': mesh=new THREE.Mesh(new THREE.BoxGeometry(scale*1.4,scale*1.2,scale*0.8), new THREE.MeshStandardMaterial({color:0x87CEEB,roughness:0.4,metalness:0.1})); break; default: mesh=new THREE.Mesh(new THREE.BoxGeometry(scale,scale*1.5,scale), new THREE.MeshStandardMaterial({color:col,roughness:0.6})); }
-  mesh.castShadow=true; mesh.receiveShadow=true; g.add(mesh);
-  const canvas=document.createElement('canvas'); canvas.width=128; canvas.height=64; const ctx=canvas.getContext('2d'); ctx.fillStyle='rgba(0,0,0,0.7)'; ctx.fillRect(0,0,128,64); ctx.fillStyle='#FFF'; ctx.font='11px Arial'; ctx.textAlign='center'; const n=prod.name.length>12?prod.name.substring(0,10)+'..':prod.name; ctx.fillText(n,64,22); ctx.fillText(`${(prod.sellPrice/100).toFixed(2)}€`,64,42); const tex=new THREE.CanvasTexture(canvas); const lMat=new THREE.SpriteMaterial({map:tex,transparent:true}); const lbl=new THREE.Sprite(lMat); lbl.position.set(0,scale*1.5,0); lbl.scale.set(0.4,0.2,1); g.add(lbl); return g;
-}
-function getProductColor(id){ const c={apple:0xE74C3C,banana:0xF1C40F,orange:0xE67E22,tomato:0xC0392B,lettuce:0x27AE60,carrot:0xE67E22,onion:0xF5E6C8,potato:0xD4A574,milk:0xFFFFFF,cheese:0xF39C12,butter:0xFDEBD0,yogurt:0xFFFFFF,eggs:0xFFF8DC,bread:0xD4A574,bun:0xE8C58E,croissant:0xF5DEB3,chicken:0xF5E6C8,beef:0x8B0000,salami:0xC0392B,ham:0xE67E22,water:0x87CEEB,cola:0x2C3E50,juice:0xF39C12,beer:0xF39C12,wine:0x8B0000,pasta:0xF5DEB3,rice:0xFFFFFF,flour:0xFFFFFF,sugar:0xFFFFFF,oil:0xF39C12,chips:0xE67E22,chocolate:0x4A2C2A,cookies:0xD4A574,icecream:0xF5E6C8,soap:0x87CEEB,shampoo:0xF39C12,toothpaste:0xFFFFFF,detergent:0x3498DB,toilet_paper:0xFFFFFF,pizza:0xE67E22,fries:0xF5DEB3,veggies_frozen:0x27AE60}; return c[id]||0xBDC3C7; }
-function createCheckoutCounters(){
-  const cMat=new THREE.MeshStandardMaterial({color:0x2C3E50,roughness:0.6,metalness:0.1}); const sMat=new THREE.MeshStandardMaterial({color:0x000000,emissive:0x00FF88,emissiveIntensity:0.5,roughness:0.1}); const bMat=new THREE.MeshStandardMaterial({color:0x1A1A2E,roughness:0.9});
-  for(let i=0;i<3;i++){ const x=-6+i*6, z=18; const ctr=new THREE.Group(); ctr.position.set(x,0,z);
-    const body=new THREE.Mesh(new THREE.BoxGeometry(3.5,1.1,1.5), cMat); body.position.y=0.55; body.castShadow=true; body.receiveShadow=true; ctr.add(body);
-    const belt=new THREE.Mesh(new THREE.BoxGeometry(3.5,0.05,2.5), bMat); belt.position.set(0,1.1,0.8); ctr.add(belt);
-    const scanner=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.15,0.3), new THREE.MeshStandardMaterial({color:0x1A1A1A})); scanner.position.set(-1.2,1.2,0.5); ctr.add(scanner);
-    const glass=new THREE.Mesh(new THREE.BoxGeometry(0.25,0.02,0.25), new THREE.MeshStandardMaterial({color:0x00FF88,emissive:0x00FF88,emissiveIntensity:1,transparent:true,opacity:0.5})); glass.position.set(-1.2,1.25,0.5); ctr.add(glass);
-    const screen=new THREE.Mesh(new THREE.PlaneGeometry(0.6,0.4), sMat); screen.position.set(1.2,1.5,0.76); screen.rotation.y=Math.PI; ctr.add(screen);
-    const canvas=document.createElement('canvas'); canvas.width=128; canvas.height=64; const ctx=canvas.getContext('2d'); ctx.fillStyle='#ECF0F1'; ctx.font='bold 40px Arial'; ctx.textAlign='center'; ctx.fillText(`Kasse ${i+1}`,64,40); const tex=new THREE.CanvasTexture(canvas); const lMat=new THREE.SpriteMaterial({map:tex,transparent:true}); const lbl=new THREE.Sprite(lMat); lbl.position.set(0,1.6,-0.8); lbl.scale.set(1.5,0.75,1); ctr.add(lbl);
-    for(let q=1;q<=4;q++){ const m=new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.15,0.05,8), new THREE.MeshStandardMaterial({color:0xE74C3C,emissive:0xE74C3C,emissiveIntensity:0.3})); m.position.set(x-1.5+q*0.8,0.03,z-3); scene.add(m); }
-    ctr.userData={type:'checkout',registerId:i,interactable:true}; scene.add(ctr);
-  }
-}
-function createEntranceArea(){
-  const rMat=new THREE.MeshStandardMaterial({color:0x7F8C8D,metalness:0.7,roughness:0.3}); const rack=new THREE.Group(); rack.position.set(-10,0,8);
-  const base=new THREE.Mesh(new THREE.BoxGeometry(8,0.3,2), rMat); base.position.y=0.15; rack.add(base);
-  const pGeo=new THREE.CylinderGeometry(0.05,0.05,1.5,8); [-3.5,3.5].forEach(px=>[-0.8,0.8].forEach(pz=>{ const p=new THREE.Mesh(pGeo,rMat); p.position.set(px,0.9,pz); rack.add(p); }));
-  const signC=document.createElement('canvas'); signC.width=300; signC.height=60; const sctx=signC.getContext('2d'); sctx.fillStyle='#2C3E50'; sctx.fillRect(0,0,300,60); sctx.fillStyle='#ECF0F1'; sctx.font='bold 32px Arial'; sctx.textAlign='center'; sctx.fillText('🛒 Einkaufswagen',150,40); const st=new THREE.CanvasTexture(signC); const sMat=new THREE.MeshStandardMaterial({map:st,transparent:true}); const sign=new THREE.Mesh(new THREE.PlaneGeometry(3,0.5), sMat); sign.position.set(0,1.8,1.1); rack.add(sign); scene.add(rack);
-  for(let i=0;i<4;i++) createShoppingCart(-12+i*2.5,0,6);
-  const mat=new THREE.Mesh(new THREE.PlaneGeometry(4,1.5), new THREE.MeshStandardMaterial({color:0xE74C3C,roughness:0.9})); mat.rotation.x=-Math.PI/2; mat.position.set(0,0.02,8); scene.add(mat);
-}
-function createBackroom(){
-  const door=new THREE.Mesh(new THREE.BoxGeometry(1.5,2.5,0.1), new THREE.MeshStandardMaterial({color:0x8B4513,roughness:0.7})); door.position.set(20,1.25,45); door.userData={type:'backroom',interactable:true}; scene.add(door);
-  const signC=document.createElement('canvas'); signC.width=200; signC.height=60; const sctx=signC.getContext('2d'); sctx.fillStyle='#2C3E50'; sctx.fillRect(0,0,200,60); sctx.fillStyle='#ECF0F1'; sctx.font='bold 28px Arial'; sctx.textAlign='center'; sctx.fillText('🚪 Lager',100,40); const st=new THREE.CanvasTexture(signC); const sMat=new THREE.MeshStandardMaterial({map:st,transparent:true}); const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.2,0.3), sMat); sign.position.set(20,1.5,45.1); scene.add(sign);
-  const delivery=new THREE.Mesh(new THREE.PlaneGeometry(8,6), new THREE.MeshStandardMaterial({color:0x95A5A6,roughness:0.9})); delivery.rotation.x=-Math.PI/2; delivery.position.set(20,0.02,52); scene.add(delivery); createDeliveryTruck(20,0,56);
-}
-function createDeliveryTruck(x,y,z){
-  const tMat=new THREE.MeshStandardMaterial({color:0xFFFFFF,roughness:0.5,metalness:0.3}); const tdMat=new THREE.MeshStandardMaterial({color:0x34495E,roughness:0.5});
-  const truck=new THREE.Group(); const cab=new THREE.Mesh(new THREE.BoxGeometry(2.5,2.5,2),tMat); cab.position.set(0,1.25,1.5); cab.castShadow=true; truck.add(cab);
-  const ws=new THREE.Mesh(new THREE.PlaneGeometry(2,1.5), new THREE.MeshStandardMaterial({color:0x87CEEB,transparent:true,opacity:0.3,side:THREE.DoubleSide})); ws.position.set(0,1.5,2.51); truck.add(ws);
-  const trailer=new THREE.Mesh(new THREE.BoxGeometry(2.5,2.5,6),tMat); trailer.position.set(0,1.25,-2); trailer.castShadow=true; truck.add(trailer);
-  const wGeo=new THREE.CylinderGeometry(0.4,0.4,0.3,12); const wMat=new THREE.MeshStandardMaterial({color:0x1A1A1A}); [-1.2,1.2].forEach(px=>[1.5,-0.5,-3.5].forEach(pz=>{ const w=new THREE.Mesh(wGeo,wMat); w.position.set(px,0.4,pz); w.rotation.x=Math.PI/2; w.castShadow=true; truck.add(w); }));
-  truck.position.set(x,y,z); scene.add(truck);
-}
-function createProps(){ for(let i=0;i<20;i++){ const a=(i/20)*Math.PI*2, r=50+Math.random()*20; createTree(Math.cos(a)*r,0,Math.sin(a)*r); } for(let x=-40;x<=40;x+=20){ createStreetLamp(x,0,-20); createStreetLamp(x,0,50); } }
-function createTree(x,y,z){ const tMat=new THREE.MeshStandardMaterial({color:0x4A3728,roughness:0.9}); const lMat=new THREE.MeshStandardMaterial({color:0x2E7D32,roughness:0.8}); const tree=new THREE.Group(); const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.5,3,8),tMat); trunk.position.y=1.5; trunk.castShadow=true; tree.add(trunk); for(let i=0;i<3;i++){ const l=new THREE.Mesh(new THREE.SphereGeometry(2.5-i*0.5,8,6),lMat); l.position.y=3+i*1.5; l.castShadow=true; tree.add(l); } tree.position.set(x,y,z); scene.add(tree); }
-function createStreetLamp(x,y,z){ const lMat=new THREE.MeshStandardMaterial({color:0x333333,roughness:0.5,metalness:0.5}); const gMat=new THREE.MeshStandardMaterial({color:0xFFF8E7,emissive:0xFFF8E7,emissiveIntensity:2,roughness:0.1}); const lamp=new THREE.Group(); const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.15,6,8),lMat); pole.position.y=3; pole.castShadow=true; lamp.add(pole); const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,1.5,8),lMat); arm.position.set(0.75,5.5,0); arm.rotation.z=-Math.PI/2; lamp.add(arm); const fix=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.3,0.3),lMat); fix.position.set(1.5,5.5,0); lamp.add(fix); const glass=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.2,0.2),gMat); glass.position.set(1.5,5.4,0); lamp.add(glass); const pl=new THREE.PointLight(0xFFF8E7,30,20); pl.position.set(1.5,5.4,0); pl.castShadow=true; lamp.add(pl); lamp.position.set(x,y,z); scene.add(lamp); }
+// Add to setupThreeJS after renderer creation
+const originalSetupThreeJS = setupThreeJS;
+setupThreeJS = function() {
+  originalSetupThreeJS();
+  setupLights();
+};
 
-// ============ INPUT & CONTROLS ============
+// ============ INPUT ============
 function setupEventListeners(){
   document.addEventListener('contextmenu', (e) => { if (GameState.currentScreen === 'game') e.preventDefault(); });
   
@@ -458,9 +530,7 @@ function setupEventListeners(){
 
 function handleInteraction(obj) { const d = obj.userData; if (d.type === 'product' && d.onShelf) pickUpProduct(d); else if (d.type === 'checkout') openCheckout(d.registerId); else if (d.type === 'backroom') showManagementMenu(); }
 
-// ============ MOVEMENT & CAMERA ============
-function updateCameraPosition() { if(!character) return; if (GameState.isSpectator) return; const ep = character.getEyePosition(); camera.position.copy(ep); camera.rotation.order = 'YXZ'; camera.rotation.y = GameState.camera.yaw; camera.rotation.x = GameState.camera.pitch; }
-
+// ============ MOVEMENT ============
 function updateMovement(delta) {
   if (!character || GameState.currentScreen !== 'game') return;
   if (GameState.isSpectator) { updateSpectatorMovement(delta); return; }
@@ -524,6 +594,7 @@ function updateSupermarket(delta) {
   if (Math.random() < delta * 0.001) sm.shelves.forEach(s => { const p = ProductById[s.productId]; if (p && p.perishable && s.quantity > 0 && Math.random() < 0.01) { const sp = Math.ceil(s.quantity * 0.1); s.quantity = Math.max(0, s.quantity - sp); sm.money -= p.buyPrice * sp; showNotification(`🗑️ ${sp}x ${p.name} verdorben!`, 'warning'); } });
   updateSupermarketHUD();
 }
+
 function generateDailyCustomers() { const sm = GameState.supermarket; sm.expectedCustomers = Math.floor(20 + sm.reputation * 0.5 + Math.random() * 10); if (sm.upgrades) { if (sm.upgrades.includes('local_ads')) sm.expectedCustomers += 5; if (sm.upgrades.includes('loyalty_card')) sm.expectedCustomers = Math.floor(sm.expectedCustomers * 1.2); } }
 function simulateCustomerPurchase() { const sm = GameState.supermarket; const ss = sm.shelves.filter(s => s.quantity > 0); if (!ss.length) return; const n = 1 + Math.floor(Math.random() * 5); let t = 0; for (let i = 0; i < n; i++) { const s = ss[Math.floor(Math.random() * ss.length)]; if (s.quantity <= 0) continue; const p = ProductById[s.productId]; s.quantity--; t += p.sellPrice; } if (t > 0) { sm.money += t; sm.dailyRevenue += t; sm.totalRevenue += t; sm.reputation = Math.min(100, sm.reputation + 0.05); } }
 function unloadDeliveryAuto(o) { const sm = GameState.supermarket; const p = ProductById[o.productId]; const sh = sm.shelves.filter(s => s.productId === o.productId); let rem = o.quantity; sh.forEach(s => { const sp = s.maxQuantity - s.quantity; const a = Math.min(sp, rem); s.quantity += a; rem -= a; }); if (rem > 0) { if (!sm.backroomStorage) sm.backroomStorage = []; const ex = sm.backroomStorage.find(s => s.productId === o.productId); if (ex) ex.quantity += rem; else sm.backroomStorage.push({ productId: o.productId, quantity: rem }); } o.delivered = true; }
@@ -561,7 +632,7 @@ function pauseGame() { GameState.isPaused = true; document.exitPointerLock(); sh
 function resumeGame() { GameState.isPaused = false; showScreen('game'); requestPointerLock(); }
 function returnToMainMenu() { GameState.isPaused = false; GameState.isSpectator = false; GameState.currentScreen = 'mainMenu'; showScreen('mainMenu'); if (character) { character.group.position.set(0, character.options.height * 0.5, -20); GameState.camera.yaw = 0; GameState.camera.pitch = 0; } }
 function hideAllMenus() { document.querySelectorAll('.overlay, .pause-overlay').forEach(el => el.classList.add('hidden')); }
-function createVersionBadge() { const badge = document.createElement('div'); badge.id = 'versionBadge'; badge.style.cssText = `position:fixed;top:10px;right:10px;background:rgba(0,0,0,0.7);color:#4ecdc4;padding:4px 8px;border-radius:4px;font-family:monospace;font-size:12px;z-index:1000;pointer-events:none;`; badge.textContent = 'v69'; document.body.appendChild(badge); }
+function createVersionBadge() { const badge = document.createElement('div'); badge.id = 'versionBadge'; badge.style.cssText = `position:fixed;top:10px;right:10px;background:rgba(0,0,0,0.7);color:#4ecdc4;padding:4px 8px;border-radius:4px;font-family:monospace;font-size:12px;z-index:1000;pointer-events:none;`; badge.textContent = 'v70'; document.body.appendChild(badge); }
 function createRespawnButton() { const btn = document.createElement('button'); btn.id = 'respawnBtn'; btn.textContent = '🔄 Respawn (R)'; btn.style.cssText = `position:fixed;bottom:20px;right:20px;background:linear-gradient(135deg,#e74c3c,#c0392b);color:white;border:none;padding:10px 16px;border-radius:8px;cursor:pointer;font-weight:600;z-index:100;display:none;box-shadow:0 4px 15px rgba(231,76,60,0.4);`; btn.onclick = respawn; document.body.appendChild(btn); const originalShowScreen = showScreen; showScreen = function(id) { originalShowScreen(id); const btn = document.getElementById('respawnBtn'); if (btn) btn.style.display = (id === 'game' || id === 'pauseMenu') ? 'block' : 'none'; }; }
 function updateKeybindDisplay() { const c = document.getElementById('keybindsList'); c.innerHTML = ''; const entries = [ { key: 'forward', label: 'Vorwärts' }, { key: 'backward', label: 'Rückwärts' }, { key: 'left', label: 'Links' }, { key: 'right', label: 'Rechts' }, { key: 'jump', label: 'Springen' }, { key: 'sprint', label: 'Sprinten' }, { key: 'crouch', label: 'Ducken' }, { key: 'interact', label: 'Interagieren' }, { key: 'inventory', label: 'Inventar' }, { key: 'pause', label: 'Pause/Menü' }, { key: 'spectator', label: 'Spectator (F)' } ]; entries.forEach(({ key, label }) => { const r = document.createElement('div'); r.style.display = 'flex'; r.style.justifyContent = 'space-between'; r.style.alignItems = 'center'; r.style.padding = '0.5rem 0'; r.style.borderBottom = '1px solid #2a2a4a'; r.innerHTML = `<span style="color:#aaa;">${label}</span><button class="keybind-btn" data-action="${key}" id="keybind-${key}">${GameState.keybinds[key]}</button>`; c.appendChild(r); }); c.querySelectorAll('.keybind-btn').forEach(btn => btn.addEventListener('click', () => startKeybindListening(btn))); }
 function startKeybindListening(btn) { const a = btn.dataset.action; btn.classList.add('listening'); btn.textContent = '...'; function onKD(e) { e.preventDefault(); GameState.keybinds[a] = e.code; btn.textContent = e.code; btn.classList.remove('listening'); document.removeEventListener('keydown', onKD); saveSettings(); } document.addEventListener('keydown', onKD); }
@@ -574,7 +645,7 @@ function refreshSaveSlots() { const saves = getSaveSlots(); const c = document.g
 function saveToSlot(i) { const n = prompt('Name:', `Spielstand ${i+1}`); if (n !== null) { saveGame(i, n); refreshSaveSlots(); refreshLoadSlots(); } }
 function getSaveSlots() { const s = localStorage.getItem('supermarket_saves'); return s ? JSON.parse(s) : []; }
 function saveGame(i, name) { const sm = GameState.supermarket; const sd = sm.shelves.map(sh => ({ id: sh.id, productId: sh.productId, quantity: sh.quantity, maxQuantity: sh.maxQuantity, restockPrice: sh.restockPrice })); const ed = sm.employees.map(emp => ({ name: emp.name, role: emp.role, skill: emp.skill, mood: emp.mood, salary: emp.salary, hours: emp.hours, efficiency: emp.efficiency, fatigue: emp.fatigue })); const data = { version: 1, timestamp: Date.now(), name: name || `Spielstand ${i+1}`, character: { ...GameState.character }, player: { position: { x: character.group.position.x, y: character.group.position.y, z: character.group.position.z }, rotation: { x: character.group.rotation.x, y: character.group.rotation.y, z: character.group.rotation.z } }, camera: { ...GameState.camera }, supermarket: { money: sm.money, day: sm.day, time: sm.time, timeSpeed: sm.timeSpeed, isOpen: sm.isOpen, openHour: sm.openHour, closeHour: sm.closeHour, inventory: sm.inventory, maxInventoryWeight: sm.maxInventoryWeight, currentWeight: sm.currentWeight, cart: sm.cart, maxCartItems: sm.maxCartItems, shelves: sd, products: sm.products, employees: ed, upgrades: sm.upgrades || [], reputation: sm.reputation, dailyCustomers: sm.dailyCustomers, dailyRevenue: sm.dailyRevenue, totalRevenue: sm.totalRevenue, pendingOrders: sm.pendingOrders || [], backroomStorage: sm.backroomStorage || [], researchPoints: sm.researchPoints || 0, expectedCustomers: sm.expectedCustomers || 0, nextCustomerSpawn: sm.nextCustomerSpawn || 0 }, settings: { ...GameState.settings }, keybinds: { ...GameState.keybinds } }; const saves = getSaveSlots(); saves[i] = data; localStorage.setItem('supermarket_saves', JSON.stringify(saves)); showNotification(`💾 Gespeichert: Slot ${i+1}`, 'success'); }
-function loadGame(i) { const saves = getSaveSlots(); const data = saves[i]; if (!data) { showNotification('❌ Kein Spielstand', 'error'); return false; } if (data.character) { Object.assign(GameState.character, data.character); if (character) { scene.remove(character.group); character = new RealisticCharacter(GameState.character); scene.add(character.group); } } if (data.player && character) { character.group.position.set(data.player.position.x, data.player.position.y, data.player.position.z); character.group.rotation.set(data.player.rotation.x, data.player.rotation.y, data.player.rotation.z); } if (data.camera) Object.assign(GameState.camera, data.camera); if (data.supermarket) { const sm = GameState.supermarket; const sd = data.supermarket; sm.money = sd.money; sm.day = sd.day; sm.time = sd.time; sm.timeSpeed = sd.timeSpeed; sm.isOpen = sd.isOpen; sm.openHour = sd.openHour; sm.closeHour = sd.closeHour; sm.maxInventoryWeight = sd.maxInventoryWeight; sm.currentWeight = sd.currentWeight; sm.maxCartItems = sd.maxCartItems; sm.reputation = sd.reputation; sm.dailyCustomers = sd.dailyCustomers; sm.dailyRevenue = sd.dailyRevenue; sm.totalRevenue = sd.totalRevenue; sm.upgrades = sd.upgrades || []; sm.researchPoints = sd.researchPoints || 0; sm.expectedCustomers = sd.expectedCustomers || 0; sm.nextCustomerSpawn = sd.nextCustomerSpawn || 0; sm.cart = sd.cart || []; sm.inventory = sd.inventory || []; if (sd.shelves) sd.shelves.forEach(ss => { const sh = sm.shelves.find(s => s.id === ss.id); if (sh) { sh.quantity = ss.quantity; sh.maxQuantity = ss.maxQuantity; sh.restockPrice = ss.restockPrice; if (sh.productMesh) sh.productMesh.scale.setScalar(sh.quantity > 0 ? 1 : 0.7); } }); sm.employees = []; if (sd.employees) sd.employees.forEach(ed => { const r = EmployeeRoles.find(er => er.id === ed.role); if (r) sm.employees.push({ ...ed }); }); sm.pendingOrders = sd.pendingOrders || []; sm.backroomStorage = sd.backroomStorage || []; } if (data.settings) Object.assign(GameState.settings, data.settings); if (data.keybinds) Object.assign(GameState.keybinds, data.keybinds); GameState.currentSaveId = i; GameState.currentScreen = 'game'; GameState.isPaused = false; updateCameraPosition(); updateSupermarketHUD(); updateSettingsDisplay(); updateKeybindDisplay(); showScreen('game'); requestPointerLock(); hideAllMenus(); showNotification(`📂 Geladen: ${data.name}`, 'success'); return true; }
+function loadGame(i) { const saves = getSaveSlots(); const data = saves[i]; if (!data) { showNotification('❌ Kein Spielstand', 'error'); return false; } if (data.character) { Object.assign(GameState.character, data.character); if (character) { scene.remove(character.group); character = new SimpleCharacter(GameState.character); scene.add(character.group); } } if (data.player && character) { character.group.position.set(data.player.position.x, data.player.position.y, data.player.position.z); character.group.rotation.set(data.player.rotation.x, data.player.rotation.y, data.player.rotation.z); } if (data.camera) Object.assign(GameState.camera, data.camera); if (data.supermarket) { const sm = GameState.supermarket; const sd = data.supermarket; sm.money = sd.money; sm.day = sd.day; sm.time = sd.time; sm.timeSpeed = sd.timeSpeed; sm.isOpen = sd.isOpen; sm.openHour = sd.openHour; sm.closeHour = sd.closeHour; sm.maxInventoryWeight = sd.maxInventoryWeight; sm.currentWeight = sd.currentWeight; sm.maxCartItems = sd.maxCartItems; sm.reputation = sd.reputation; sm.dailyCustomers = sd.dailyCustomers; sm.dailyRevenue = sd.dailyRevenue; sm.totalRevenue = sd.totalRevenue; sm.upgrades = sd.upgrades || []; sm.researchPoints = sd.researchPoints || 0; sm.expectedCustomers = sd.expectedCustomers || 0; sm.nextCustomerSpawn = sd.nextCustomerSpawn || 0; sm.cart = sd.cart || []; sm.inventory = sd.inventory || []; if (sd.shelves) sd.shelves.forEach(ss => { const sh = sm.shelves.find(s => s.id === ss.id); if (sh) { sh.quantity = ss.quantity; sh.maxQuantity = ss.maxQuantity; sh.restockPrice = ss.restockPrice; if (sh.productMesh) sh.productMesh.scale.setScalar(sh.quantity > 0 ? 1 : 0.7); } }); sm.employees = []; if (sd.employees) sd.employees.forEach(ed => { const r = EmployeeRoles.find(er => er.id === ed.role); if (r) sm.employees.push({ ...ed }); }); sm.pendingOrders = sd.pendingOrders || []; sm.backroomStorage = sd.backroomStorage || []; } if (data.settings) Object.assign(GameState.settings, data.settings); if (data.keybinds) Object.assign(GameState.keybinds, data.keybinds); GameState.currentSaveId = i; GameState.currentScreen = 'game'; GameState.isPaused = false; updateCameraPosition(); updateSupermarketHUD(); updateSettingsDisplay(); updateKeybindDisplay(); showScreen('game'); requestPointerLock(); hideAllMenus(); showNotification(`📂 Geladen: ${data.name}`, 'success'); return true; }
 function deleteSave(i) { if (confirm('Löschen?')) { const saves = getSaveSlots(); saves[i] = null; localStorage.setItem('supermarket_saves', JSON.stringify(saves)); refreshLoadSlots(); refreshSaveSlots(); showNotification('🗑️ Gelöscht', 'info'); } }
 window.loadGame = loadGame; window.deleteSave = deleteSave; window.saveToSlot = saveToSlot;
 let autoSaveTimer = 0; function updateAutoSave(delta) { if (!GameState.settings.autoSave || GameState.currentScreen !== 'game' || GameState.currentSaveId === null) return; autoSaveTimer += delta; if (autoSaveTimer >= 120) { autoSaveTimer = 0; saveGame(GameState.currentSaveId, `Auto-Save Tag ${GameState.supermarket.day}`); showNotification('💾 Auto-Save', 'info'); } } const origUS = updateSupermarket; updateSupermarket = function(delta) { origUS(delta); updateAutoSave(delta); };
