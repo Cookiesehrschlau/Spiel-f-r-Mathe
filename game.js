@@ -580,7 +580,6 @@ window.SimpleCharacter = SimpleCharacter;
 window.ProductCatalog = ProductCatalog;
 window.ProductById = ProductById;
 window.EmployeeRoles = EmployeeRoles;
-window.EmployeeNames = EmployeeNames;
 window.Upgrades = Upgrades;
 window.scene = scene;
 window.camera = camera;
