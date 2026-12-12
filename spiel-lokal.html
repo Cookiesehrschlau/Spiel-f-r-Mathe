@@ -839,6 +839,7 @@
   }
   function showScreen(id) { document.querySelectorAll('.overlay, .pause-overlay').forEach(el => el.classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); GameState.currentScreen = id.replace('Menu', '').replace('Menu', ''); if (id === 'loadMenu') refreshLoadSlots(); if (id === 'saveMenu') refreshSaveSlots(); if (id === 'settingsMenu') updateSettingsDisplay(); }
   function togglePause() { if (GameState.currentScreen === 'game') pauseGame(); else if (GameState.currentScreen === 'pauseMenu') resumeGame(); }
+  window.togglePause = togglePause;
   function pauseGame() { GameState.isPaused = true; document.exitPointerLock(); showScreen('pauseMenu'); }
     function resumeGame() { GameState.isPaused = false; hideAllMenus(); if (renderer && renderer.domElement) renderer.domElement.requestPointerLock(); }
   window.resumeGame = resumeGame;
