@@ -460,6 +460,7 @@ function toggleSpectator() {
   if (GameState.isSpectator) { const ep = character.getEyePosition(); camera.position.copy(ep); camera.rotation.order = 'YXZ'; camera.rotation.y = GameState.camera.yaw; camera.rotation.x = GameState.camera.pitch; document.exitPointerLock(); showNotification('👻 Spectator Mode (F=Exit, Space=Up, Shift=Down)', 'info'); }
   else { character.group.position.set(camera.position.x, character.options.height * 0.5, camera.position.z); character.group.rotation.y = camera.rotation.y; showNotification('🎮 Normaler Modus', 'info'); requestPointerLock(); }
 }
+window.toggleSpectator = toggleSpectator;
 
 function respawn() { if (GameState.currentScreen !== 'game') return; if (GameState.isSpectator) toggleSpectator(); character.group.position.set(0, character.options.height * 0.5, -20); character.group.rotation.set(0, 0, 0); GameState.player.velocity.set(0, 0, 0); GameState.player.isGrounded = true; GameState.camera.yaw = 0; GameState.camera.pitch = 0; updateCameraPosition(); showNotification('🔄 Respawned!', 'info'); }
 
