@@ -510,6 +510,7 @@ function showScreen(id) { document.querySelectorAll('.overlay, .pause-overlay').
 function togglePause() { if (GameState.currentScreen === 'game') pauseGame(); else if (GameState.currentScreen === 'pauseMenu') resumeGame(); }
 function pauseGame() { GameState.isPaused = true; document.exitPointerLock(); showScreen('pauseMenu'); }
 function resumeGame() { GameState.isPaused = false; hideAllMenus(); if (renderer && renderer.domElement) renderer.domElement.requestPointerLock(); }
+window.resumeGame = resumeGame;
 function returnToMainMenu() { GameState.isPaused = false; GameState.isSpectator = false; GameState.currentScreen = 'mainMenu'; showScreen('mainMenu'); if (character) { character.group.position.set(0, character.options.height * 0.5, -20); GameState.camera.yaw = 0; GameState.camera.pitch = 0; } }
 function hideAllMenus() { document.querySelectorAll('.overlay, .pause-overlay').forEach(el => el.classList.add('hidden')); }
 function createVersionBadge() { const badge = document.createElement('div'); badge.id = 'versionBadge'; badge.style.cssText = `position:fixed;top:10px;right:10px;background:rgba(0,0,0,0.7);color:#4ecdc4;padding:4px 8px;border-radius:4px;font-family:monospace;font-size:12px;z-index:1000;pointer-events:none;`; badge.textContent = 'v1.0.0'; document.body.appendChild(badge); }
