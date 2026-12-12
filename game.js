@@ -464,7 +464,7 @@ window.toggleSpectator = toggleSpectator;
 
 function respawn() { if (GameState.currentScreen !== 'game') return; if (GameState.isSpectator) toggleSpectator(); character.group.position.set(0, character.options.height * 0.5, -20); character.group.rotation.set(0, 0, 0); GameState.player.velocity.set(0, 0, 0); GameState.player.isGrounded = true; GameState.camera.yaw = 0; GameState.camera.pitch = 0; updateCameraPosition(); showNotification('🔄 Respawned!', 'info'); }
 
-function updateCameraPosition() { if(!character) return; if (GameState.isSpectator) return; const ep = character.getEyePosition(); camera.position.copy(ep); camera.rotation.order = 'YXZ'; camera.rotation.y = GameState.camera.yaw; camera.rotation.x = GameState.camera.pitch; }
+function updateCameraPosition() { if(!character) return; if (GameState.isSpectator) return; const ep = character.getEyePosition(); camera.position.copy(ep); camera.rotation.order = 'YXZ'; if (!pointerLockEnabled) { GameState.camera.yaw = character.group.rotation.y; GameState.camera.pitch = 0; } camera.rotation.y = GameState.camera.yaw; camera.rotation.x = GameState.camera.pitch; }
 
 function updateSupermarket(delta) {
   const sm = GameState.supermarket; sm.time += delta * sm.timeSpeed * 60; const hour = Math.floor(sm.time / 60) % 24; const wasOpen = sm.isOpen; sm.isOpen = hour >= sm.openHour && hour < sm.closeHour;
